@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meydan: 1v1 düello</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"./s-69b3d631/kutuphane/three/build/three.module.js","three/addons/":"./s-69b3d631/kutuphane/three/examples/jsm/"}}</script>
+<script>window.MEYDAN_KOK = 'varlik/'; if (/[?&]test=1/.test(location.search)) window.__meydanTest = true;</script>
+<style>
+  :root { --vurgu: #f0863a; --yazi: #eef1f5; --soluk: #a3adba; --cizgi: rgba(255,255,255,.13); --nBoy: 7px; --nBosluk: 4px; --nKalin: 2px; --nRenk: #39ff88; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1015; color: var(--yazi); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; -webkit-user-select: none; user-select: none; }
+  [hidden] { display: none !important; }
+  #tuval { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud { position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .pil { position: absolute; background: rgba(13,16,21,.58); border-radius: 10px; padding: 8px 12px; }
+  #olcum { left: 14px; top: 14px; font-size: 12.5px; line-height: 1.55; color: #d3d9e2; }
+  #olcum b { color: #fff; font-weight: 600; }
+  #hiz { left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 13px; color: #d3d9e2; min-width: 120px; text-align: center; }
+  #hiz b { color: #fff; font-size: 17px; font-weight: 700; }
+  #sayim { right: 14px; top: 14px; font-size: 12.5px; line-height: 1.55; text-align: right; color: #d3d9e2; }
+  #sayim b { color: #fff; font-weight: 600; }
+  #sure { left: 50%; top: 14px; transform: translateX(-50%); font-size: 22px; font-weight: 700; padding: 6px 16px; }
+  #mermi { right: 18px; bottom: 16px; text-align: right; padding: 10px 16px; }
+  #mermi .buyuk { font-size: 40px; font-weight: 700; line-height: 1; }
+  #mermi .kucuk { font-size: 17px; color: var(--soluk); margin-left: 4px; }
+  #mermi .ad { font-size: 12.5px; color: var(--soluk); margin-top: 4px; }
+  #mermi.az .buyuk { color: #ff6b5e; }
+  #duyuru { left: 50%; top: 22%; transform: translateX(-50%); font-size: 17px; text-align: center; padding: 12px 20px; max-width: 80vw; }
+  #duyuru b { display: block; font-size: 26px; }
+  #ipucu { left: 14px; bottom: 16px; font-size: 12.5px; color: #d3d9e2; max-width: 46vw; line-height: 1.6; }
+  #can { left: 18px; bottom: 16px; padding: 10px 16px; }
+  #can .buyuk { font-size: 40px; font-weight: 700; line-height: 1; }
+  #can .ad { font-size: 12.5px; color: var(--soluk); margin-top: 4px; }
+  #can.az .buyuk { color: #ff6b5e; }
+  #can .zirh { font-size: 22px; font-weight: 700; color: #9fc3ff; margin-left: 14px; }
+  #akis { position: absolute; right: 14px; top: 76px; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+  #akis div { background: rgba(13,16,21,.66); border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 4px 11px; font-size: 13px; color: #e6eaf0; white-space: pre; }
+  #akis div.benim { border-color: #e2574c; }
+  #skor { left: 50%; top: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 6px 16px; font-size: 13px; color: var(--soluk); white-space: nowrap; }
+  #skor b { font-size: 24px; font-weight: 700; color: #fff; min-width: 18px; text-align: center; }
+  #skor #s-ben { color: #7be0a0; }
+  #skor #s-bot { color: #ff9a8a; }
+  #skor #s-sure { font-size: 17px; font-weight: 600; color: #fff; min-width: 76px; text-align: center; }
+  #kizar { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 22vh 6vh rgba(215, 25, 20, .9); }
+  #hasarYon { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+  #hasarYon i { position: absolute; left: -70px; top: -24vh; width: 140px; height: 12px; border-radius: 6px; background: linear-gradient(90deg, transparent, #ff4a3d 30%, #ff4a3d 70%, transparent); }
+  #durbun { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0, transparent 44vh, rgba(0,0,0,.97) 44.4vh); }
+  #durbun::before, #durbun::after { content: ""; position: absolute; background: rgba(0,0,0,.9); }
+  #durbun::before { left: 0; right: 0; top: calc(50% - .5px); height: 1px; }
+  #durbun::after { top: 0; bottom: 0; left: calc(50% - .5px); width: 1px; }
+  #ipucu kbd, #pano kbd { font: inherit; background: rgba(255,255,255,.14); border-radius: 5px; padding: 1px 6px; color: #fff; }
+  #nisan { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+  #nisan i { position: absolute; background: var(--nRenk); box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
+  #nisan .u { width: var(--nKalin); height: var(--nBoy); left: calc(var(--nKalin) / -2); bottom: var(--nBosluk); }
+  #nisan .a { width: var(--nKalin); height: var(--nBoy); left: calc(var(--nKalin) / -2); top: var(--nBosluk); }
+  #nisan .l { height: var(--nKalin); width: var(--nBoy); top: calc(var(--nKalin) / -2); right: var(--nBosluk); }
+  #nisan .r { height: var(--nKalin); width: var(--nBoy); top: calc(var(--nKalin) / -2); left: var(--nBosluk); }
+  #nisan .n { width: var(--nKalin); height: var(--nKalin); left: calc(var(--nKalin) / -2); top: calc(var(--nKalin) / -2); }
+
+  #perde { position: fixed; inset: 0; background: rgba(9,11,15,.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); display: flex; align-items: flex-start; justify-content: center; overflow: auto; padding: 4vh 16px; -webkit-user-select: text; user-select: text; }
+  #pano { width: min(900px, 100%); background: #151a22; border: 1px solid var(--cizgi); border-radius: 16px; padding: 26px 28px 22px; box-shadow: 0 24px 80px rgba(0,0,0,.5); }
+  #pano h1 { margin: 0; font-size: 30px; letter-spacing: .5px; }
+  #pano h1 small { font-size: 14px; font-weight: 500; color: var(--soluk); margin-left: 10px; letter-spacing: 0; }
+  #pano p { margin: 10px 0; color: #cdd4de; }
+  #pano h2 { font-size: 12.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--soluk); margin: 22px 0 8px; font-weight: 600; }
+  .ana { margin: 14px 8px 4px 0; font: inherit; font-size: 18px; font-weight: 700; color: #16110c; background: var(--vurgu); border: 0; border-radius: 12px; padding: 13px 34px; cursor: pointer; }
+  .ana:hover { filter: brightness(1.08); }
+  .buyukce { font-size: 15px; padding: 10px 16px; }
+  .secim { display: grid; grid-template-columns: 76px 1fr; gap: 8px 12px; align-items: center; margin: 14px 0 2px; font-size: 14px; color: var(--soluk); }
+  .secenek { display: flex; flex-wrap: wrap; gap: 6px; }
+  .secenek button { font: inherit; font-size: 13.5px; color: var(--yazi); background: #222a36; border: 1px solid var(--cizgi); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  .secenek button:hover { background: #2b3544; }
+  .secenek button[aria-pressed=true] { background: var(--vurgu); border-color: var(--vurgu); color: #16110c; font-weight: 700; }
+  .onay { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--soluk); margin-left: 6px; cursor: pointer; }
+  .onay input { width: 16px; height: 16px; accent-color: var(--vurgu); }
+  #sonucKart { background: #0e1218; border: 1px solid var(--cizgi); border-radius: 12px; padding: 14px 18px; margin: 14px 0 4px; }
+  #sonucKart b { display: block; font-size: 22px; margin-bottom: 4px; }
+  #sonucKart.kazandi b { color: #7be0a0; }
+  #sonucKart.kaybetti b { color: #ff9a8a; }
+  #sonucKart span { display: block; font-size: 13.5px; color: #cdd4de; }
+  #uyari { color: #ffb38a; font-size: 13.5px; }
+  .izgara { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 34px; }
+  @media (max-width: 760px) { .izgara { grid-template-columns: 1fr; } #ipucu { display: none; } }
+  .satir { display: grid; grid-template-columns: 1fr 150px 64px; align-items: center; gap: 10px; min-height: 32px; font-size: 14px; }
+  .satir input[type=range] { width: 100%; accent-color: var(--vurgu); }
+  .satir input[type=number] { width: 64px; font: inherit; font-size: 13px; color: var(--yazi); background: #0e1218; border: 1px solid var(--cizgi); border-radius: 6px; padding: 3px 5px; text-align: right; }
+  .satir input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--vurgu); justify-self: start; }
+  .satir select { grid-column: 2 / 4; font: inherit; font-size: 13px; color: var(--yazi); background: #0e1218; border: 1px solid var(--cizgi); border-radius: 6px; padding: 4px 6px; }
+  .satir input[type=color] { width: 44px; height: 26px; padding: 0; border: 1px solid var(--cizgi); border-radius: 6px; background: none; }
+  .dugme { font: inherit; font-size: 13.5px; color: var(--yazi); background: #222a36; border: 1px solid var(--cizgi); border-radius: 8px; padding: 6px 12px; cursor: pointer; margin: 8px 8px 0 0; }
+  .dugme:hover { background: #2b3544; }
+  #pano #sonuc { font-size: 13.5px; color: var(--soluk); margin: 0 0 8px; }
+  #pano #sonuc.dikkat { color: #ffb38a; }
+  #ayarlar textarea { display: block; width: 100%; margin-top: 10px; font: 13px/1.5 ui-monospace, Menlo, monospace; color: var(--yazi); background: #0e1218; border: 1px solid var(--cizgi); border-radius: 8px; padding: 8px 10px; resize: vertical; }
+  #cevrim { background: #0e1218; border: 1px solid var(--cizgi); border-radius: 12px; padding: 12px 16px 14px; }
+  #cevrim p { margin: 2px 0 8px; font-size: 14px; }
+  #cevrim .sira { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  #cevrim .dugme { margin: 0; }
+  #cevrim input[type=text] { font: 600 15px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 1.5px; text-transform: uppercase; color: var(--yazi); background: #151a22; border: 1px solid var(--cizgi); border-radius: 8px; padding: 9px 12px; width: 170px; }
+  #cv-oda { margin-top: 10px; font-size: 14px; color: var(--soluk); }
+  #cv-oda b { font: 700 24px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 3px; color: #fff; margin: 0 10px 0 6px; }
+  #cv-link { display: block; width: 100%; margin-top: 8px; font: 13px/1.4 ui-monospace, Menlo, monospace; color: var(--soluk); background: #151a22; border: 1px solid var(--cizgi); border-radius: 8px; padding: 7px 10px; }
+  #cv-durum.iyi { color: #7be0a0; }
+  #cv-durum.kotu { color: #ffb38a; }
+  .ana:disabled, .dugme:disabled { opacity: .5; cursor: default; filter: none; }
+  #yukleme { height: 4px; border-radius: 2px; background: #222a36; margin: 12px 0 0; overflow: hidden; }
+  #yukleme i { display: block; height: 100%; width: 0; background: var(--vurgu); transition: width .2s; }
+  .tuslar { columns: 2; column-gap: 34px; font-size: 14px; color: #cdd4de; margin: 0; padding: 0; list-style: none; }
+  .tuslar li { margin: 3px 0; break-inside: avoid; }
+  @media (max-width: 760px) { .tuslar { columns: 1; } }
+</style>
+</head>
+<body>
+<canvas id="tuval"></canvas>
+<div id="hud">
+  <div id="nisan"><i class="u"></i><i class="a"></i><i class="l"></i><i class="r"></i><i class="n" hidden></i></div>
+  <div id="kizar"></div>
+  <div id="durbun" hidden></div>
+  <div id="hasarYon" hidden><i></i></div>
+  <div id="olcum" class="pil"></div>
+  <div id="sayim" class="pil"></div>
+  <div id="sure" class="pil" hidden></div>
+  <div id="skor" class="pil" hidden><span>Sen</span><b id="s-ben">0</b><span id="s-sure"></span><b id="s-bot">0</b><span id="s-rakip">Bot</span></div>
+  <div id="can" class="pil" hidden><span class="buyuk" id="c-sayi">100</span><span class="zirh" id="c-zirh">100</span><div class="ad">Can · zırh</div></div>
+  <div id="akis"></div>
+  <div id="duyuru" class="pil" hidden></div>
+  <div id="hiz" class="pil"></div>
+  <div id="mermi" class="pil"><span class="buyuk" id="m-sarjor">30</span><span class="kucuk" id="m-yedek">/ 90</span><div class="ad" id="m-ad">Balyoz</div></div>
+  <div id="ipucu" class="pil"></div>
+</div>
+<div id="perde">
+  <div id="pano">
+    <h1>Meydan <small>1v1 düello · sürüm 0.5</small></h1>
+    <p id="aciklama">Bota karşı turlu 1v1. Her tur iki taraf karşı uçta doğar; rakibini indiren turu alır, hedef tura ilk ulaşan maçı kazanır. Antrenman alanında hareketi ve silahları rahatça deneyebilirsin.</p>
+    <div id="sonucKart" hidden><b></b><span></span><span></span></div>
+    <div class="secim">
+      <span>Zorluk</span><div class="secenek" id="sec-seviye"></div>
+      <span>Arena</span><div class="secenek" id="sec-arena"></div>
+      <span>Silah</span><div class="secenek" id="sec-duzen"></div>
+      <span>Maç</span><div class="secenek" id="sec-hedef"></div>
+      <span>Tüfeğin</span><div class="secenek" id="sec-tufek"></div>
+      <span>Tabancan</span><div class="secenek" id="sec-tabanca"></div>
+    </div>
+    <button id="duello" class="ana">Düelloya başla</button><button id="oyna" class="dugme buyukce">Antrenman alanı</button><button id="birak" class="dugme buyukce" hidden>Maçı bırak</button>
+    <label class="onay"><input type="checkbox" id="tam"> Tam ekranda oyna</label>
+    <div id="yukleme"><i></i></div>
+    <p id="uyari" hidden></p>
+    <h2>Arkadaşınla oyna (çevrim içi)</h2>
+    <div id="cevrim">
+      <p id="cv-durum">Oda kur, çıkan bağlantıyı arkadaşına yolla; o bağlantıyı açınca buluşursunuz. İki bilgisayar doğrudan birbirine bağlanır.</p>
+      <div class="sira">
+        <button id="cv-kur" class="dugme buyukce">Oda kur</button>
+        <input type="text" id="cv-kod" maxlength="12" placeholder="Oda kodu" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Oda kodu">
+        <button id="cv-katil" class="dugme buyukce">Katıl</button>
+        <button id="cv-ayril" class="dugme buyukce" hidden>Odadan ayrıl</button>
+      </div>
+      <div id="cv-oda" hidden><span>Oda kodu</span><b id="cv-kodGoster"></b><button id="cv-kopya" class="dugme">Bağlantıyı kopyala</button><input type="text" id="cv-link" readonly aria-label="Oda bağlantısı"></div>
+    </div>
+    <h2>Tuşlar</h2>
+    <ul class="tuslar">
+      <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> yürü</li>
+      <li><kbd>Boşluk</kbd> zıpla</li>
+      <li><kbd>C</kbd> ya da <kbd>Ctrl</kbd> çömel</li>
+      <li><kbd>Shift</kbd> sessiz yürü (bot ayak sesini duymaz)</li>
+      <li><kbd>Sol tık</kbd> ateş</li>
+      <li><kbd>Sağ tık</kbd> dürbün (Kartal), saplama (bıçak)</li>
+      <li><kbd>R</kbd> doldur</li>
+      <li><kbd>1</kbd> ana silah, <kbd>2</kbd> tabanca, <kbd>3</kbd> bıçak, <kbd>Q</kbd> son silah (antrenmanda <kbd>1</kbd>–<kbd>7</kbd>)</li>
+      <li><kbd>T</kbd> 60 saniyelik antrenman, <kbd>B</kbd> başa dön (antrenman alanında)</li>
+      <li><kbd>Esc</kbd> bu ekran (bota karşı oyun durur; arkadaşla maç sürer)</li>
+    </ul>
+    <p style="font-size:13.5px;color:var(--soluk)">Silahlar: Balyoz ve Mızrak (tüfek), Arı (hafif makineli), Kartal (keskin nişancı), Tokmak ve İğne (tabanca), bıçak. Herkes zırh ve kaskla başlar. Koşarken ve havadayken mermi dağılır: ters tuşla durup atmak gerekir; çömelerek yürümek isabeti bozmaz. Seri atışta mermi nişangâhın üstüne çıkar, fareyi aşağı çekmek gerekir. Bıçak eldeyken en hızlı koşulur. Antrenman alanında yedek mermi bitmez; atış alanında zemindeki çizgiler 500, 1000 ve 1500 birimi gösterir, girişte sağındaki duvarda sekme desenini görmek için kırmızı bir nişan çerçevesi var.</p>
+    <div id="ayarlar"></div>
+  </div>
+</div>
+<script src="s-69b3d631/src/sim.js"></script>
+<script src="s-69b3d631/src/harita.js"></script>
+<script src="s-69b3d631/src/mac.js"></script>
+<script src="s-69b3d631/src/bot.js"></script>
+<script src="s-69b3d631/src/ses.js"></script>
+<script src="s-69b3d631/src/ag/kodla.js"></script>
+<script src="s-69b3d631/src/ag/tasima.js"></script>
+<script src="s-69b3d631/src/ag/oda.js"></script>
+<script src="s-69b3d631/src/ag/istemci.js"></script>
+<script src="s-69b3d631/src/ag/bulus.js"></script>
+<script src="s-69b3d631/src/ag/rtc.js"></script>
+<script type="module" src="s-69b3d631/src/oyun.js"></script>
+</body>
+</html>

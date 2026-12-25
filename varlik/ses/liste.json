@@ -1,0 +1,368 @@
+{
+ "surum": 1,
+ "sesler": {
+  "ates_0_yakin": {
+   "dosyalar": [
+    "ates_0_yakin_1.wav",
+    "ates_0_yakin_2.wav",
+    "ates_0_yakin_3.wav",
+    "ates_0_yakin_4.wav"
+   ],
+   "kazanc": 0.85,
+   "ref": 300,
+   "erim": 6000,
+   "silah": 0,
+   "mesafe": "yakin"
+  },
+  "ates_0_uzak": {
+   "dosyalar": [
+    "ates_0_uzak_1.wav",
+    "ates_0_uzak_2.wav"
+   ],
+   "kazanc": 0.85,
+   "ref": 300,
+   "erim": 6000,
+   "silah": 0,
+   "mesafe": "uzak"
+  },
+  "ates_4_yakin": {
+   "dosyalar": [
+    "ates_4_yakin_1.wav",
+    "ates_4_yakin_2.wav",
+    "ates_4_yakin_3.wav",
+    "ates_4_yakin_4.wav"
+   ],
+   "kazanc": 0.8,
+   "ref": 300,
+   "erim": 6000,
+   "silah": 4,
+   "mesafe": "yakin"
+  },
+  "ates_4_uzak": {
+   "dosyalar": [
+    "ates_4_uzak_1.wav",
+    "ates_4_uzak_2.wav"
+   ],
+   "kazanc": 0.8,
+   "ref": 300,
+   "erim": 6000,
+   "silah": 4,
+   "mesafe": "uzak"
+  },
+  "ates_1_yakin": {
+   "dosyalar": [
+    "ates_1_yakin_1.wav",
+    "ates_1_yakin_2.wav",
+    "ates_1_yakin_3.wav"
+   ],
+   "kazanc": 0.85,
+   "ref": 280,
+   "erim": 5500,
+   "silah": 1,
+   "mesafe": "yakin"
+  },
+  "ates_1_uzak": {
+   "dosyalar": [
+    "ates_1_uzak_1.wav",
+    "ates_1_uzak_2.wav"
+   ],
+   "kazanc": 0.85,
+   "ref": 280,
+   "erim": 5500,
+   "silah": 1,
+   "mesafe": "uzak"
+  },
+  "ates_3_yakin": {
+   "dosyalar": [
+    "ates_3_yakin_1.wav",
+    "ates_3_yakin_2.wav",
+    "ates_3_yakin_3.wav"
+   ],
+   "kazanc": 0.7,
+   "ref": 240,
+   "erim": 5000,
+   "silah": 3,
+   "mesafe": "yakin"
+  },
+  "ates_3_uzak": {
+   "dosyalar": [
+    "ates_3_uzak_1.wav",
+    "ates_3_uzak_2.wav",
+    "ates_3_uzak_3.wav"
+   ],
+   "kazanc": 0.7,
+   "ref": 240,
+   "erim": 5000,
+   "silah": 3,
+   "mesafe": "uzak"
+  },
+  "ates_2_yakin": {
+   "dosyalar": [
+    "ates_2_yakin_1.wav",
+    "ates_2_yakin_2.wav",
+    "ates_2_yakin_3.wav",
+    "ates_2_yakin_4.wav"
+   ],
+   "kazanc": 1.0,
+   "ref": 380,
+   "erim": 8000,
+   "silah": 2,
+   "mesafe": "yakin"
+  },
+  "ates_2_uzak": {
+   "dosyalar": [
+    "ates_2_uzak_1.wav",
+    "ates_2_uzak_2.wav"
+   ],
+   "kazanc": 1.0,
+   "ref": 380,
+   "erim": 8000,
+   "silah": 2,
+   "mesafe": "uzak"
+  },
+  "ates_5_yakin": {
+   "dosyalar": [
+    "ates_5_yakin_1.wav",
+    "ates_5_yakin_2.wav",
+    "ates_5_yakin_3.wav",
+    "ates_5_yakin_4.wav"
+   ],
+   "kazanc": 0.3,
+   "ref": 150,
+   "erim": 1800,
+   "silah": 5,
+   "mesafe": "yakin"
+  },
+  "ates_5_uzak": {
+   "dosyalar": [
+    "ates_5_uzak_1.wav",
+    "ates_5_uzak_2.wav"
+   ],
+   "kazanc": 0.26,
+   "ref": 150,
+   "erim": 1800,
+   "silah": 5,
+   "mesafe": "uzak"
+  },
+  "adim_tas": {
+   "dosyalar": [
+    "adim_tas_1.wav",
+    "adim_tas_2.wav",
+    "adim_tas_3.wav",
+    "adim_tas_4.wav",
+    "adim_tas_5.wav",
+    "adim_tas_6.wav",
+    "adim_tas_7.wav",
+    "adim_tas_8.wav"
+   ],
+   "kazanc": 0.3,
+   "ref": 120,
+   "erim": 1100
+  },
+  "adim_ahsap": {
+   "dosyalar": [
+    "adim_ahsap_1.wav",
+    "adim_ahsap_2.wav",
+    "adim_ahsap_3.wav",
+    "adim_ahsap_4.wav"
+   ],
+   "kazanc": 0.32,
+   "ref": 120,
+   "erim": 1100
+  },
+  "zipla": {
+   "dosyalar": [
+    "zipla_1.wav",
+    "zipla_2.wav"
+   ],
+   "kazanc": 0.22,
+   "ref": 110,
+   "erim": 700
+  },
+  "inis": {
+   "dosyalar": [
+    "inis_1.wav",
+    "inis_2.wav",
+    "inis_3.wav"
+   ],
+   "kazanc": 0.45,
+   "ref": 130,
+   "erim": 1000
+  },
+  "mermi_tas": {
+   "dosyalar": [
+    "mermi_tas_1.wav",
+    "mermi_tas_2.wav",
+    "mermi_tas_3.wav",
+    "mermi_tas_4.wav"
+   ],
+   "kazanc": 0.34,
+   "ref": 150,
+   "erim": 1400
+  },
+  "mermi_ahsap": {
+   "dosyalar": [
+    "mermi_ahsap_1.wav",
+    "mermi_ahsap_2.wav",
+    "mermi_ahsap_3.wav"
+   ],
+   "kazanc": 0.34,
+   "ref": 150,
+   "erim": 1400
+  },
+  "mermi_metal": {
+   "dosyalar": [
+    "mermi_metal_1.wav",
+    "mermi_metal_2.wav",
+    "mermi_metal_3.wav"
+   ],
+   "kazanc": 0.32,
+   "ref": 150,
+   "erim": 1500
+  },
+  "vurus_govde": {
+   "dosyalar": [
+    "vurus_govde_1.wav",
+    "vurus_govde_2.wav",
+    "vurus_govde_3.wav"
+   ],
+   "kazanc": 0.55,
+   "ref": 150,
+   "erim": 1200
+  },
+  "vurus_kafa": {
+   "dosyalar": [
+    "vurus_kafa_1.wav",
+    "vurus_kafa_2.wav"
+   ],
+   "kazanc": 0.75,
+   "ref": 150,
+   "erim": 1200
+  },
+  "bicak_savur": {
+   "dosyalar": [
+    "bicak_savur_1.wav",
+    "bicak_savur_2.wav",
+    "bicak_savur_3.wav"
+   ],
+   "kazanc": 0.3,
+   "ref": 100,
+   "erim": 600
+  },
+  "bicak_et": {
+   "dosyalar": [
+    "bicak_et_1.wav",
+    "bicak_et_2.wav"
+   ],
+   "kazanc": 0.5,
+   "ref": 110,
+   "erim": 700
+  },
+  "bicak_duvar": {
+   "dosyalar": [
+    "bicak_duvar_1.wav",
+    "bicak_duvar_2.wav"
+   ],
+   "kazanc": 0.4,
+   "ref": 120,
+   "erim": 900
+  },
+  "sarjor_cikar": {
+   "dosyalar": [
+    "sarjor_cikar_1.wav",
+    "sarjor_cikar_2.wav"
+   ],
+   "kazanc": 0.36,
+   "ref": 100,
+   "erim": 700
+  },
+  "sarjor_tak": {
+   "dosyalar": [
+    "sarjor_tak_1.wav",
+    "sarjor_tak_2.wav"
+   ],
+   "kazanc": 0.36,
+   "ref": 100,
+   "erim": 700
+  },
+  "surgu": {
+   "dosyalar": [
+    "surgu_1.wav"
+   ],
+   "kazanc": 0.2,
+   "ref": 100,
+   "erim": 700
+  },
+  "silah_cek": {
+   "dosyalar": [
+    "silah_cek_1.wav",
+    "silah_cek_2.wav"
+   ],
+   "kazanc": 0.22,
+   "ref": 90,
+   "erim": 500
+  },
+  "bos_tetik": {
+   "dosyalar": [
+    "bos_tetik_1.wav",
+    "bos_tetik_2.wav"
+   ],
+   "kazanc": 0.28,
+   "ref": 90,
+   "erim": 500
+  },
+  "durbun": {
+   "dosyalar": [
+    "durbun_1.wav"
+   ],
+   "kazanc": 0.2,
+   "ref": 80,
+   "erim": 400
+  },
+  "arayuz_tik": {
+   "dosyalar": [
+    "arayuz_tik_1.wav"
+   ],
+   "kazanc": 0.22,
+   "ref": 100,
+   "erim": 500
+  },
+  "arayuz_onay": {
+   "dosyalar": [
+    "arayuz_onay_1.wav"
+   ],
+   "kazanc": 0.14,
+   "ref": 100,
+   "erim": 500
+  },
+  "tur_basla": {
+   "dosyalar": [
+    "tur_basla_1.wav"
+   ],
+   "kazanc": 0.3,
+   "ref": 100,
+   "erim": 500
+  },
+  "tur_kazan": {
+   "dosyalar": [
+    "tur_kazan_1.wav"
+   ],
+   "kazanc": 0.17,
+   "ref": 100,
+   "erim": 500
+  },
+  "tur_kayip": {
+   "dosyalar": [
+    "tur_kayip_1.wav"
+   ],
+   "kazanc": 0.16,
+   "ref": 100,
+   "erim": 500
+  }
+ },
+ "ortam": {
+  "dosya": "ortam.ogg",
+  "kazanc": 0.5,
+  "sure": 40.0
+ }
+}
