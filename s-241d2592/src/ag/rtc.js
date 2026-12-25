@@ -2,7 +2,8 @@
 //   RTC_BAG.kur(sec)         → bağ (ev sahibi; bag.kod arkadaşa verilir)
 //   RTC_BAG.katil(kod, sec)  → bağ (konuk)
 //   RTC_BAG.elle(sec)        → bağ (aracısız): ev sahibi elTeklif() → kod1; konuk elYanit(kod1) → kod2; ev sahibi elYanitAl(kod2)
-// sec: { durum(ad, neden, bag), adresler, buz, sure: { ... } }   ad: 'bulusuyor' | 'baglaniyor' | 'acik' | 'koptu'; neden: kullanıcıya gösterilecek Türkçe metin ya da ''
+// sec: { durum(ad, neden, bag), araciHazir(bag), adresler, buz, sure: { ... } }   araciHazir: bir buluşma sunucusuna bağlanınca (her bağlanışta) çağrılır
+//   ad: 'bulusuyor' | 'baglaniyor' | 'acik' | 'koptu'; neden: kullanıcıya gösterilecek Türkçe metin ya da ''
 // bağ: { rol, kod, durum, neden, oyun, kontrol, kapat(), istatistik() → Promise }
 //   oyun    : taşıma ucu (tasima.js ile aynı arayüz): gonder(tampon), mesaj, kapat(), kapandi. Sırasız, yinelemesiz.
 //   kontrol : gonder(nesne), mesaj = f(nesne). Sıralı, güvenilir (JSON). mesaj atanana kadar gelenler bekletilir.
@@ -208,7 +209,7 @@
     ic.sayac = () => hat ? Object.assign({}, hat.sayac) : sonSayac;
     ic.bitti = () => { bitti = true; clearInterval(tik); setTimeout(birak, 300); };   // son "hoşça kal" çıksın
     setTimeout(() => ic.durum('bulusuyor'), 0);
-    BULUS.hat(kod, { adresler: (sec && sec.adresler) || undefined, WS: sec && sec.WS, hazir: () => { sonBagli = simdi(); if (!bitti) islev.tik(); } }).then(h => {
+    BULUS.hat(kod, { adresler: (sec && sec.adresler) || undefined, WS: sec && sec.WS, hazir: () => { sonBagli = simdi(); if (!bitti) { islev.tik(); if (sec && sec.araciHazir) sec.araciHazir(bag); } } }).then(h => {
       hat = h; if (bitti) return birak();
       h.mesaj = n => { if (!bitti) islev.ileti(n, h.kimlik); };
       tik = setInterval(() => {
@@ -217,7 +218,7 @@
         else if (bag.durum === 'bulusuyor' && t - sonBagli > sure.araci) return ic.bitir(NEDEN.araci);
         islev.tik(h.hazirlar().length > 0);
       }, sure.yinele);
-    }).catch(() => ic.bitir('Bu tarayıcı ya da sayfa şifreli buluşmayı desteklemiyor (https gerekir).'));
+    }).catch(() => { bag.kalici = true; ic.bitir('Bu tarayıcı ya da sayfa şifreli buluşmayı desteklemiyor (https gerekir).'); });   // kalici: yeniden denemek sonucu değiştirmez
   }
 
   function kur(sec) {

@@ -3,7 +3,7 @@
 import CIZIM from './g/cizim.js';
 (async function () {
   'use strict';
-  const $ = id => document.getElementById(id), TEST = !!window.__meydanTest, TIK = SIM.TIK, DER = Math.PI / 180, SURUM = '0.5.0+69b3d631', KOK = window.MEYDAN_KOK || 'varlik/';
+  const $ = id => document.getElementById(id), TEST = !!window.__meydanTest, TIK = SIM.TIK, DER = Math.PI / 180, SURUM = '0.5.0+241d2592', KOK = window.MEYDAN_KOK || 'varlik/';
   const tuval = $('tuval'), perde = $('perde');
   const POLIGON = HARITA.poligon(), ARENA = { harman: HARITA.harman(), carsi: HARITA.carsi() }, A = Object.assign({}, SIM.AYAR);
   const ARENA_AD = { harman: 'Harman · açık nişan arenası', carsi: 'Çarşı · siperli, yakın dövüş' };
@@ -38,7 +38,7 @@ import CIZIM from './g/cizim.js';
   // "Otomatik" seçiliyken (varsayılan) ekranın yenileme aralığı ölçülür ve kademeler yukarıdan aşağı denenir: her kademede birkaç kare çizilir,
   // ekran kartının bitirmesi beklenir; kare süresi yenileme aralığına sığan ilk kademe seçilir. Ölçüm tam ekran boyunda yapılır (en ağır durum).
   const KADEME = [['yuksek', 1], ['orta', 1], ['dusuk', 1], ['dusuk', 0.8], ['dusuk', 0.65]];   // [ayar, çözünürlük çarpanı]
-  const oto = { sira: 0, T: 0, hedef: 0, olcum: [], boy: '', olcuyor: false, bekliyor: false, kotu: 0, say: 0, sure: 0, indi: 0, koruKapali: false };
+  const oto = { sira: 0, T: 0, hedef: 0, olcum: [], boy: '', olcuyor: false, bekliyor: false, kotu: 0, say: 0, sure: 0, indi: 0, koruAra: 0, koruSonra: 0 };
   const kademe = () => (tercih.grafik === 'oto' ? KADEME[oto.sira] : [tercih.grafik, 1]);
   const grafikAd = () => { const [k, c] = kademe(); return (tercih.grafik === 'oto' ? 'Otomatik, şu an ' : '') + GRAFIK[k].ad + (c < 1 ? ' (çözünürlük %' + Math.round(c * 100) + ')' : ''); };
   const kaliteUygula = () => { const [k, c] = kademe(); CIZIM.ayarVer(GRAFIK[k], tercih.olcek * c); };
@@ -64,6 +64,7 @@ import CIZIM from './g/cizim.js';
     oto.olcuyor = true; oto.bekliyor = false;   // ölçüm sürerken döngü çizmez (yenileme aralığı temiz ölçülsün)
     try {
       const T = await yenilemeOlc(), hedef = Math.max(T, 1000 / 144);   // saniyede 144 kareden fazlası için kaliteden verilmez
+      if (document.hidden || (mod === 'cevrim' && ag.c)) { oto.bekliyor = true; return null; }   // beklerken sekme gizlendi ya da maç başladı: sonraya
       const pay = 0.9;   // onda bir pay: ölçüm ile gerçek döngü arasındaki fark ve oyun içi dalgalanma için
       const [ew, eh] = ekranBoyu(); let sec = KADEME.length - 1;
       CIZIM.boyZorla(ew, eh); oto.olcum = [];
@@ -75,14 +76,15 @@ import CIZIM from './g/cizim.js';
         const ms = (performance.now() - t0) / n; oto.olcum.push([KADEME[i][0], KADEME[i][1], Math.round(ms * 10) / 10]);
         if (ms <= hedef * pay) { sec = i; break; }
       }
-      oto.sira = sec; oto.T = T; oto.hedef = hedef; oto.boy = ekranImza(); oto.kotu = 0; oto.say = 0; oto.sure = 0; oto.koruKapali = false;
+      oto.sira = sec; oto.T = T; oto.hedef = hedef; oto.boy = ekranImza(); oto.kotu = 0; oto.say = 0; oto.sure = 0; oto.koruAra = 0; oto.koruSonra = 0;
     } finally { oto.olcuyor = false; CIZIM.boyZorla(0, 0); if (hazir) kaliteUygula(); }
     return oto;
   }
   // Oyun sırasında kare hızı hedefin dörtte üçünün altında kalırsa (art arda iki beş saniyelik dilim) çizimin yetişip yetişmediğine bakılır:
-  // yetişmiyorsa otomatik kalite bir kademe iner; yetişiyorsa neden başkadır (güç tasarrufu kare hızını sınırlıyor, başka bir iş), kalite boşuna düşürülmez.
+  // yetişmiyorsa otomatik kalite bir kademe iner; yetişiyorsa neden başkadır (güç tasarrufu kare hızını sınırlıyor, başka bir iş), kalite boşuna düşürülmez
+  // ve bir süre yeniden bakılmaz (1, 2, 4… en çok 10 dakika).
   function kaliteKoru(dt) {
-    if (oto.koruKapali) return;
+    if (performance.now() < oto.koruSonra) return;
     if (!(dt > 0) || dt > 0.25) { oto.say = 0; oto.sure = 0; return; }   // sekme değişimi ya da takılma: dilim baştan
     oto.say++; oto.sure += dt; if (oto.sure < 5) return;
     const hiz = oto.say / oto.sure; oto.say = 0; oto.sure = 0;
@@ -90,7 +92,8 @@ import CIZIM from './g/cizim.js';
     if (++oto.kotu < 2) return;
     oto.kotu = 0;
     sahne(0); CIZIM.bitir(); const t0 = performance.now(); for (let j = 0; j < 3; j++) { sahne(0); CIZIM.bitir(); }   // üç karelik kısa ölçüm (bir anlık duraksama)
-    if ((performance.now() - t0) / 3 <= oto.hedef * 0.9) { oto.koruKapali = true; return; }
+    if ((performance.now() - t0) / 3 <= oto.hedef * 0.9) { oto.koruAra = Math.min(600000, (oto.koruAra || 30000) * 2); oto.koruSonra = performance.now() + oto.koruAra; return; }
+    oto.koruAra = 0;
     if (oto.sira < KADEME.length - 1) { oto.sira++; oto.indi++; kaliteUygula(); }
   }
   function sakla() { if (TEST) return; try { localStorage.setItem('meydan1', JSON.stringify(tercih)); } catch (e) { /* saklanamazsa oyun sürsün */ } }
@@ -430,7 +433,7 @@ import CIZIM from './g/cizim.js';
   // ---------- çevrim içi (arkadaşla): oda, bağlantı, maç ----------
   // Odayı kuran sayfa yetkili odayı (ODA) kendi içinde yürütür; iki taraf da birer ISTEMCI ile oynar. Buluşma ve bağlantı src/ag/rtc.js içindedir.
   const ag = { bag: null, rol: '', durum: 'yok', neden: '', kod: '', karsi: null, uyumsuz: false, bekleyen: null, oda: null, c: null, uc: null, isci: null, ilerlet: null, odaSon: 0, bakis: [0, 0], sonGorT: 0, atesGorT: null, macNo: 0, rtt: 0, sonOlcum: 0,
-    acildi: false, deneme: 0, karsiAyrildi: false, kalan: null, sonAyar: null, birakiyor: false, tut: '', tutZaman: 0, acAn: 0, acikAn: 0 };
+    acildi: false, deneme: 0, karsiAyrildi: false, kalan: null, sonAyar: null, birakiyor: false, tut: '', tutZaman: 0, acAn: 0, acikAn: 0, kalanSon: 0, nedenGecici: false };
   // acildi: bu oda en az bir kez bağlandı · deneme: konuğun yeniden katılma sayısı · kalan: yarıda kalan maçın skoru (ev sahibi)
   // tut: ev sahibinin, kullanıcı ayrılana kadar açık tutulacak oda kodu · acAn: son oda açma denemesinin, acikAn: son bağlantının başladığı an
   const ODA_SAKLA = 'meydan-oda';   // ev sahibinin açık oda kodu bu sekmede saklanır: sayfa yenilenirse oda aynı kodla yeniden açılır
@@ -443,7 +446,16 @@ import CIZIM from './g/cizim.js';
         ? { skor: [k.skor[0], k.skor[1]], tur: k.tur, arena: k.arena, duzen: k.duzen, hedef: k.hedef, an: k.an } : null;
     } catch (e) { return null; }
   };
-  const kalanSimdi = () => ({ skor: m.skor.slice(), tur: m.tur + (m.evre === 'ara' ? 1 : 0), arena: ag.sonAyar.arena, duzen: ag.sonAyar.duzen, hedef: ag.sonAyar.hedef, an: Date.now() });
+  const evMac = () => (ag.rol === 'ev' && ag.oda ? ag.oda.mac : null);   // ev sahibinde yetkili maç: sekme gizliyken de yürür (ekrandaki kopyası kare döngüsüyle güncellenir, geride kalabilir)
+  const kalanSimdi = () => { const y = evMac(); return { skor: y.skor.slice(), tur: y.tur + (y.evre === 'ara' ? 1 : 0), arena: ag.sonAyar.arena, duzen: ag.sonAyar.duzen, hedef: ag.sonAyar.hedef, an: Date.now() }; };
+  // Ev sahibi süren maçın skorunu iki saniyede bir saklar (oda saatinden çağrılır: sekme gizliyken de çalışır). Maç bittiyse saklı skor silinir.
+  // Maçın sonucu belli mi: bitmiş, ya da son tur kazanılmış (skor hedefe ulaşmış; "bitti" evresi tur arasından 3,5 sn sonra gelir).
+  const macKarar = y => y.evre === 'bitti' || (y.sc.hedef > 0 && Math.max(y.skor[0], y.skor[1]) >= y.sc.hedef);
+  function kalanGuncelle() {
+    const y = evMac(); if (!y || !ag.sonAyar) return;
+    if (macKarar(y)) { if (ag.kalan) kalanYaz(null); }
+    else if (y.skor[0] + y.skor[1] > 0) kalanYaz(kalanSimdi());
+  }
   const secimim = () => ({ tufek: tercih.duello.tufek, tabanca: tercih.duello.tabanca });
   const secimDuzelt = s => ({ tufek: s && MAC.SINIF.tufek.includes(s.tufek) ? s.tufek : MAC.SINIF.tufek[0], tabanca: s && MAC.SINIF.tabanca.includes(s.tabanca) ? s.tabanca : MAC.SINIF.tabanca[0] });
   const odaBaglantisi = () => location.href.split('#')[0] + '#' + ag.kod;
@@ -467,25 +479,31 @@ import CIZIM from './g/cizim.js';
     hat.mesaj = al; return k;
   }
   // Bağlantı kullanıcı istemeden bitti: ev sahibi odayı aynı kodla yeniden açar, konuk yeniden katılmayı dener.
-  function koptu(neden) {
+  function koptu(neden, kalici) {
     const rol = ag.rol, kod = ag.kod, acikti = ag.acildi, gitti = ag.karsiAyrildi, simdi = performance.now(), sure = simdi - ag.acAn;
     const deneme = acikti && simdi - ag.acikAn > 30000 ? 0 : ag.deneme;   // uzun süren bağlantıdan sonra sayı baştan başlar; açılıp hemen düşen bağlantıda sınır (2) korunur
     const soz = gitti ? (rol === 'ev' ? 'Arkadaşın odadan ayrıldı.' : 'Ev sahibi odayı kapattı.') : neden || 'Bağlantı koptu.';
     agKapat(soz, true); ag.deneme = 0;
-    if (rol === 'ev' && kod) {
+    if (rol === 'ev' && kod && !kalici) {
       // Ev sahibinin odası kullanıcı ayrılana kadar aynı kodla açık tutulur: arkadaş aynı bağlantıyla (ya da sayfasını yenileyerek) döner.
       // Oda hiç bağlanmadan düşse de (internet gitti, aracılara ulaşılamadı) kod kaybolmaz; yeniden açma denemesi sürer.
       ag.tut = kod; clearTimeout(ag.tutZaman);
-      const ac = () => { if (ag.tut !== kod || ag.bag) return; odaAc('ev', kod); if (ag.bag) { ag.neden = soz + (acikti ? ' Oda aynı kodla açık: arkadaşın aynı bağlantıyla dönebilir.' : ' Oda aynı kodla yeniden açılıyor.'); menuGuncelle(); } };
+      const ac = () => { if (ag.tut !== kod || ag.bag) return; odaAc('ev', kod); if (ag.bag) { ag.neden = soz + (acikti ? ' Oda aynı kodla açık: arkadaşın aynı bağlantıyla dönebilir.' : ' Oda aynı kodla yeniden açılıyor.'); ag.nedenGecici = !acikti; menuGuncelle(); } };
       if (acikti || sure > 5000) ac(); else { ag.neden = soz + ' Oda birazdan aynı kodla yeniden açılacak.'; ag.tutZaman = setTimeout(ac, 5000); menuGuncelle(); }   // hemen düşen denemeler arasında 5 sn
+    } else if (rol === 'ev') {   // kalıcı hata (tarayıcı ya da sayfa buluşmayı desteklemiyor): yeniden denemek boşuna, oda kodu bırakılır
+      ag.tut = ''; clearTimeout(ag.tutZaman); if (!TEST) try { sessionStorage.removeItem(ODA_SAKLA); } catch (e) { /* saklama kapalı */ }
+      menuGuncelle();
     } else if (rol === 'konuk' && kod && !gitti && (acikti || deneme > 0) && deneme < 2) {   // konuk aynı odaya yeniden katılmayı dener
       odaAc('konuk', kod);
       if (ag.bag) { ag.deneme = deneme + 1; ag.neden = 'Bağlantı koptu. Yeniden bağlanılıyor (' + ag.deneme + '/2)…'; menuGuncelle(); }
-    } else if (rol === 'konuk' && deneme > 0) { ag.neden = 'Bağlantı koptu ve oda yeniden bulunamadı. Ev sahibi odayı açık tutuyorsa "Katıl" ile yeniden dene.'; menuGuncelle(); }
+    } else if (rol === 'konuk' && deneme > 0 && !gitti) { ag.neden = 'Bağlantı koptu ve oda yeniden bulunamadı. Ev sahibi odayı açık tutuyorsa "Katıl" ile yeniden dene.'; menuGuncelle(); }
   }
+  // Buluşma sunucusuna yeniden ulaşıldı: "ulaşılamadı, yeniden açılıyor" yazısı kalkar, oda yeniden açık görünür.
+  const araciHazir = b => { if (b === ag.bag && ag.rol === 'ev' && ag.durum === 'bulusuyor' && ag.nedenGecici) { ag.neden = ''; ag.nedenGecici = false; menuGuncelle(); } };
   function agDurum(ad, neden, bag) {
     if (bag !== ag.bag) return;
-    if (ad === 'koptu') { koptu(neden); return; }
+    if (ad === 'koptu') { koptu(neden, !!(bag && bag.kalici)); return; }
+    if (!(ad === 'bulusuyor' && !neden)) ag.nedenGecici = false;
     ag.durum = ad; ag.neden = ad === 'bulusuyor' && !neden ? ag.neden : neden || '';
     if (ad === 'acik') {
       ag.acildi = true; ag.acikAn = performance.now(); ag.karsiAyrildi = false;
@@ -499,7 +517,7 @@ import CIZIM from './g/cizim.js';
     if (!window.RTC_BAG) { ag.neden = 'Bu tarayıcıda doğrudan bağlantı (WebRTC) yok.'; menuGuncelle(); return; }
     ag.neden = ''; ag.karsi = null; ag.uyumsuz = false; ag.bekleyen = null; ag.rtt = 0;
     try {
-      if (rol === 'ev') ag.bag = RTC_BAG.kur({ durum: agDurum, kod: kod || ag.tut || undefined });   // ag.tut: kopan odanın kodu (yeniden açma beklenirken "Oda kur" da aynı kodu kullanır)
+      if (rol === 'ev') ag.bag = RTC_BAG.kur({ durum: agDurum, araciHazir, kod: kod || ag.tut || undefined });   // ag.tut: kopan odanın kodu (yeniden açma beklenirken "Oda kur" da aynı kodu kullanır)
       else {
         const k = BULUS.kodDuzelt(kod);
         if (!k) { ag.neden = 'Oda kodu 8 karakter olmalı. Bağlantıyı açtıysan kod kendiliğinden gelir.'; menuGuncelle(); return; }
@@ -527,11 +545,13 @@ import CIZIM from './g/cizim.js';
   function agKapat(neden, kendiliginden, gec) {
     const bag = ag.bag; ag.bag = null;
     // Maç yarıdayken koptuysa ev sahibi skoru saklar: aynı oda yeniden bağlanınca maç kaldığı yerden sürdürülebilir.
-    if (kendiliginden && ag.rol === 'ev' && mod === 'cevrim' && m && ag.c && ag.c.hazir && ag.sonAyar && macSuruyor() && m.skor[0] + m.skor[1] > 0) kalanYaz(kalanSimdi());
-    else if (!kendiliginden) kalanYaz(null);
+    // Yetkili maça bakılır: sekme gizliyken biten maçın bitiş olayı henüz işlenmemiş olabilir; bitmiş maç "yarıda" diye saklanmaz.
+    const y = evMac();
+    if (!kendiliginden || (y && macKarar(y))) kalanYaz(null);
+    else if (mod === 'cevrim' && y && ag.sonAyar && y.skor[0] + y.skor[1] > 0) kalanYaz(kalanSimdi());
     agMacBitir();
     if (bag) { const kapa = () => { try { bag.kapat(); } catch (e) { /* zaten kapalı */ } }; if (gec) setTimeout(kapa, 250); else kapa(); }
-    ag.durum = 'yok'; ag.rol = ''; ag.kod = ''; ag.karsi = null; ag.bekleyen = null; ag.uyumsuz = false; ag.neden = neden || ''; ag.rtt = 0; ag.acildi = false; ag.karsiAyrildi = false;
+    ag.durum = 'yok'; ag.rol = ''; ag.kod = ''; ag.karsi = null; ag.bekleyen = null; ag.uyumsuz = false; ag.neden = neden || ''; ag.nedenGecici = false; ag.rtt = 0; ag.acildi = false; ag.karsiAyrildi = false;
     if (!kendiliginden) {   // kullanıcı kendisi ayrıldı: oda kodu, yeniden açma ve adresteki kod bırakılır (sayfa yenilenince odaya geri çekilmesin)
       ag.deneme = 0; ag.tut = ''; clearTimeout(ag.tutZaman);
       if (!TEST) try { sessionStorage.removeItem(ODA_SAKLA); if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* saklama ya da adres değiştirme kapalı */ }
@@ -544,7 +564,7 @@ import CIZIM from './g/cizim.js';
     if (acik) try { bag.kontrol.gonder({ t: 'ayril' }); } catch (e) { /* kanal kapanmış */ }
     agKapat('', false, acik);
   }
-  const kalanUygun = () => { const k = ag.kalan, d = tercih.duello, gecen = k ? Date.now() - k.an : 0; return !!k && gecen < 20 * 60000 && gecen > -60000 && k.arena === d.arena && k.duzen === d.duzen && k.hedef === d.hedef; };
+  const kalanUygun = () => { const k = ag.kalan, d = tercih.duello, gecen = k ? Date.now() - k.an : 0; return !!k && gecen < 20 * 60000 && gecen > -60000 && k.arena === d.arena && k.duzen === d.duzen && k.hedef === d.hedef && Math.max(k.skor[0], k.skor[1]) < k.hedef; };   // hedefe ulaşmış skor "yarıda" değildir
   function kontrolAl(n) {   // güvenilir kanaldan gelen ileti (karşı taraf yazdı: alanlar tek tek denetlenir)
     if (!n || typeof n !== 'object') return;
     if (n.t === 'ayril') { ag.karsiAyrildi = true; return; }
@@ -585,7 +605,8 @@ import CIZIM from './g/cizim.js';
       ag.oda.bagla(1, ag.uc);
       ag.c = ISTEMCI.yeni({ harita: h, A, ben: 0, tasima: ag.oda.yerelBagla(0, 'oto'), secenek: sec, saat });   // 'oto': ev sahibinin gecikmesi konuğunkine eşitlenir
       ag.odaSon = performance.now();
-      ag.ilerlet = () => { if (!ag.oda) return; const t = performance.now(); ag.oda.ilerlet((t - ag.odaSon) / 1000); ag.odaSon = t; };
+      ag.kalanSon = performance.now();
+      ag.ilerlet = () => { if (!ag.oda) return; const t = performance.now(); ag.oda.ilerlet((t - ag.odaSon) / 1000); ag.odaSon = t; if (t - ag.kalanSon > 2000) { ag.kalanSon = t; kalanGuncelle(); } };
       // Odanın saati ayrı bir işçiden gelir: sekme arka plana düşse de oda yürür (tarayıcı arka plandaki sayfanın kare döngüsünü durdurur).
       try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 4);'], { type: 'text/javascript' }))); w.onmessage = () => { if (ag.ilerlet) ag.ilerlet(); }; w.onerror = () => { if (ag.isci === w) ag.isci = null; };   // işçi engellendiyse (içerik güvenlik kuralı) oda kare döngüsünden yürür
         ag.isci = w; } catch (e) { ag.isci = null; }
@@ -911,9 +932,6 @@ import CIZIM from './g/cizim.js';
     }
     if (ag.bag && ag.durum === 'acik' && t - ag.sonOlcum > 2000) {   // menüde gösterilen gecikme
       ag.sonOlcum = t; const bag = ag.bag;
-      if (ag.rol === 'ev' && mod === 'cevrim' && m && ag.sonAyar && macSuruyor() && m.skor[0] + m.skor[1] > 0) {   // skor değiştikçe saklanır (sayfa yenilenirse de kalır)
-        if (!ag.kalan || ag.kalan.skor[0] !== m.skor[0] || ag.kalan.skor[1] !== m.skor[1]) kalanYaz(kalanSimdi()); else ag.kalan.an = Date.now();
-      }
       bag.istatistik().then(s => { if (bag === ag.bag && s && s.rtt) { ag.rtt = s.rtt; if (!perde.hidden) cevrimGoster(); } }, () => {});
     }
     if (kayip || oto.olcuyor || (TEST && test.dondur)) return;
@@ -948,7 +966,13 @@ import CIZIM from './g/cizim.js';
       const otoSec = ekle('oto', ''), otoYaz = () => { otoSec.textContent = tercih.grafik === 'oto' && oto.hedef > 0 ? grafikAd() + ' · ekran ' + Math.round(1000 / oto.T) + ' Hz' : 'Otomatik (ekrana göre seçer)'; };
       for (const k of Object.keys(GRAFIK)) ekle(k, GRAFIK[k].ad);
       otoYaz(); sel.value = tercih.grafik; sel.setAttribute('aria-label', 'Grafik kalitesi');
-      sel.addEventListener('change', () => { tercih.grafik = sel.value; sakla(); if (tercih.grafik === 'oto' && !TEST) kaliteOlc().then(otoYaz, otoYaz); else { tercihUygula(); otoYaz(); } });
+      sel.addEventListener('change', () => {
+        const once = tercih.grafik; tercih.grafik = sel.value; sakla();
+        if (tercih.grafik === 'oto' && !TEST) {
+          if (!oto.hedef && once !== 'oto') oto.sira = Math.max(0, ['yuksek', 'orta', 'dusuk'].indexOf(once));   // hiç ölçülmediyse ve ölçüm ertelenirse (maç sürüyor) eski sabit kalite sürer
+          kaliteOlc().then(r => { if (!r) tercihUygula(); otoYaz(); }, otoYaz);
+        } else { tercihUygula(); otoYaz(); }
+      });
       satir(g, 'Grafik kalitesi', sel); }
     sayi(g, 'Görüntü keskinliği', 0.5, 1, 0.05, () => tercih.olcek, v => { tercih.olcek = v; });
     g = bolum('Nişangâh');
