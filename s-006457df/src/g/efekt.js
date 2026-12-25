@@ -59,7 +59,11 @@ export class Efektler {
     this.dKonum = new Float32Array(DELIK_N * 12);
     for (let i = 0; i < DELIK_N; i++) { const o = i * 4; di.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); duv.push(0, 0, 1, 0, 0, 1, 1, 1); }
     dg.setIndex(di); dg.setAttribute('position', new THREE.BufferAttribute(this.dKonum, 3).setUsage(THREE.DynamicDrawUsage)); dg.setAttribute('uv', new THREE.Float32BufferAttribute(duv, 2));
-    this.dAg = new THREE.Mesh(dg, new THREE.MeshBasicMaterial({ map: delikDokusu(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+    // Delik çarpışma yüzeyine konur; görünen yüzey (taş etek, pervaz, kepenk) ondan birkaç birim öndedir. Deliğin ekrandaki yeri değişmeden
+    // derinliği bakış ışını boyunca 6 birim (evlerin öne çıkan üst katlarında, yerden 96 birimden yukarıda 13 birim) öne alınır: öndeki ince süsün arkasında kaybolmaz (6 birimden yakın duran başka bir şeyin üstüne de çizilebilir).
+    const dm = new THREE.MeshBasicMaterial({ map: delikDokusu(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    dm.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  { vec4 izYakin = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 - min( 0.5, ( position.z > 96.0 ? 13.0 : 6.0 ) / max( 1.0, length( mvPosition.xyz ) ) ) ), 1.0 ); gl_Position.z = izYakin.z / izYakin.w * gl_Position.w; }'); };
+    this.dAg = new THREE.Mesh(dg, dm);
     this.dAg.frustumCulled = false; this.grup.add(this.dAg); this.dSira = 0;
     // ---- karşıdaki namlu alevi ve atış ışığı ----
     const ad = alevDokusu();

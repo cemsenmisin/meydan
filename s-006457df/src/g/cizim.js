@@ -18,9 +18,11 @@ import { Efektler } from './efekt.js';
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 const DER = Math.PI / 180;
 const GUNES_YON = -112, ORTAM_TAVAN = 3.2, GUNES_GUCU = 8.2, ORTAM_GUCU = 1.7, MODELLER = ['fici', 'kova', 'testi', 'saksi'];
+const ISIK_ADLARI = ['harman', 'carsi', 'poligon'], kisaAd = ad => ad.toLowerCase().replace(/ç/g, 'c').replace(/ş/g, 's').replace(/ı/g, 'i');   // pişmiş ışık dosyaları: kaynak/isik/<ad>.bin (arac/isik.mjs üretir)
 
 let R, tuval, sahne, kamera, elSahne, elKamera, besteci, aoGecis, elGecis, isilti, smaa, fxaa, gunes, gunesHedef, elGunes, elOrtam, dokular, gurultu, modeller = {}, dunya = null, haritaSimdi = null;
-let silahlar, kisiler, efektler, olcek = 1, ayar = { ao: true, isilti: true, golge: 4096, enCokPiksel: 1.5, kenar: 'smaa' },   // kenar: kenar yumuşatma ('smaa' | 'fxaa' | 'yok')
+// dogrudan: sahne ara hedef olmadan doğrudan ekrana çizilir (kenarlar dört örnekle yumuşar; ışıltı ve ek ortam gölgesi yoktur): en hızlı ve en keskin yol.
+let silahlar, kisiler, efektler, olcek = 1, isikler = {}, ayar = { dogrudan: false, ao: true, isilti: true, golge: 4096, enCokPiksel: 1.5, kenar: 'smaa' },   // kenar: kenar yumuşatma ('smaa' | 'fxaa' | 'yok')
    gunesYonu = new THREE.Vector3(-0.25, -0.62, 0.74), hazir = false;
 const bilgi = { hata: '', gpu: '', kare: 0 };
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
@@ -51,18 +53,19 @@ function gokHazirla(doku) {
 // kok: varlık klasörü (sonunda / ile).  ilerleme(oran): yükleme sürerken çağrılır.
 async function baslat(t, kok, ilerleme) {
   tuval = t;
-  try { R = new THREE.WebGLRenderer({ canvas: tuval, antialias: false, powerPreference: 'high-performance', stencil: false }); }
+  try { R = new THREE.WebGLRenderer({ canvas: tuval, antialias: true, powerPreference: 'high-performance', stencil: false }); }
   catch (e) { bilgi.hata = String(e && e.message || e); return false; }
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
   R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.58; R.outputColorSpace = THREE.SRGBColorSpace;
   try { const u = R.getContext().getExtension('WEBGL_debug_renderer_info'); bilgi.gpu = u ? R.getContext().getParameter(u.UNMASKED_RENDERER_WEBGL) : ''; } catch (e) { /* bilgi yalnız */ }
   sahne = new THREE.Scene(); kamera = new THREE.PerspectiveCamera(74, 1, 2, 9000);
-  elSahne = new THREE.Scene(); elKamera = new THREE.PerspectiveCamera(62, 1, 0.5, 400);
+  elSahne = new THREE.Scene(); elKamera = new THREE.PerspectiveCamera(54, 1, 0.5, 400);   // eldeki silahın görüş açısı: duruşlar (silah_model.js, durus) bu açıya göre ayarlı
 
   let biten = 0, toplam = 1;
   const yon = new THREE.LoadingManager(); yon.onProgress = (u, b, tp) => { biten = b; toplam = tp; if (ilerleme) ilerleme(b / tp); };
   const bitti = new Promise((coz, red) => { yon.onLoad = coz; yon.onError = u => { bilgi.hata = 'yüklenemedi: ' + u; red(new Error(bilgi.hata)); }; });
-  dokular = dokuYukle(kok + 'doku/', yon, Math.min(8, R.capabilities.getMaxAnisotropy()));
+  const anIstek = +new URLSearchParams(location.search).get('aniso');   // deneme düğmesi: ?aniso=1..16. Varsayılan 4: 8'e göre karede 0,5-1 ms kazandırıyor, fark yalnız çok uzaktaki zeminde seçilir
+  dokular = dokuYukle(kok + 'doku/', yon, Math.min(anIstek >= 1 ? anIstek : 4, R.capabilities.getMaxAnisotropy()));
   gurultu = gurultuDokusu();
   let gok = null;
   new HDRLoader(yon).load(kok + 'gok/gok_2k.hdr', d => { gok = d; });
@@ -70,7 +73,9 @@ async function baslat(t, kok, ilerleme) {
   for (const ad of MODELLER) gltf.load(kok + 'model/' + ad + '/' + ad + '.gltf', g => { modeller[ad] = g.scene; });
   let manken = null, kol = null, kolDoku = null; gltf.load(kok + 'model/manken.glb', g => { manken = g; }); gltf.load(kok + 'model/kol.glb', g => { kol = g; });
   new THREE.TextureLoader(yon).load(kok + 'model/kol_renk.webp', d => { kolDoku = d; });
+  const isikSoz = Promise.all(ISIK_ADLARI.map(ad => fetch(new URL('../../isik/' + ad + '.bin', import.meta.url)).then(y => (y.ok ? y.arrayBuffer() : null)).catch(() => null)));   // yoksa oyun düz ortam ışığıyla açılır
   await bitti;
+  (await isikSoz).forEach((v, i) => { isikler[ISIK_ADLARI[i]] = v; });
 
   const gunessiz = gokHazirla(gok);
   gok.mapping = THREE.EquirectangularReflectionMapping;
@@ -80,7 +85,7 @@ async function baslat(t, kok, ilerleme) {
   elSahne.environment = ortam; elSahne.environmentIntensity = ORTAM_GUCU;
 
   gunes = new THREE.DirectionalLight(0xfff0d8, GUNES_GUCU); gunes.castShadow = true; gunesHedef = gunes.target; sahne.add(gunes, gunesHedef);
-  gunes.shadow.mapSize.set(ayar.golge, ayar.golge); gunes.shadow.bias = -0.0002; gunes.shadow.normalBias = 0.7; gunes.shadow.radius = 1.6;
+  gunes.shadow.mapSize.set(ayar.golge, ayar.golge); gunes.shadow.bias = -0.0002; gunes.shadow.normalBias = 0.7; gunes.shadow.radius = 2.4;
   elGunes = new THREE.DirectionalLight(0xfff0d8, GUNES_GUCU); elSahne.add(elGunes, elGunes.target);
   elOrtam = new THREE.HemisphereLight(0xe4ecfa, 0x9c8e78, 1.1); elSahne.add(elOrtam);
 
@@ -119,8 +124,9 @@ let zorBoy = null, sonBoy = '';   // zorBoy: kalite ölçümü sırasında kulla
 function boyutla() {
   if (!hazir) return;
   const w = Math.max(2, zorBoy ? zorBoy[0] : tuval.clientWidth), h = Math.max(2, zorBoy ? zorBoy[1] : tuval.clientHeight), oran = Math.max(0.5, Math.min(ayar.enCokPiksel, window.devicePixelRatio || 1) * olcek);
-  const boy = w + 'x' + h + '@' + oran; if (boy === sonBoy) return; sonBoy = boy;   // değişmediyse ara hedefler yeniden kurulmaz
-  R.setPixelRatio(oran); R.setSize(w, h, false); besteci.setPixelRatio(oran); besteci.setSize(w, h);
+  const boy = w + 'x' + h + '@' + oran + (ayar.dogrudan ? 'd' : 'b'); if (boy === sonBoy) return; sonBoy = boy;   // değişmediyse ara hedefler yeniden kurulmaz
+  R.setPixelRatio(oran); R.setSize(w, h, false);
+  if (ayar.dogrudan) { besteci.setPixelRatio(1); besteci.setSize(2, 2); } else { besteci.setPixelRatio(oran); besteci.setSize(w, h); }   // doğrudan çizimde ara hedefler bellek tutmasın
   kamera.aspect = elKamera.aspect = w / h; kamera.updateProjectionMatrix(); elKamera.updateProjectionMatrix();
 }
 function boyZorla(w, h) { zorBoy = w > 0 && h > 0 ? [Math.round(w), Math.round(h)] : null; boyutla(); }
@@ -132,7 +138,7 @@ function dunyaKur(harita) {
   if (dunya) { sahne.remove(dunya); dunya.traverse(q => { if (q.isMesh) q.geometry.dispose(); }); }
   haritaSimdi = harita;
   if (!harita.sinir) { const q = [Infinity, Infinity, -Infinity, -Infinity]; for (const k of harita.kutular) { q[0] = Math.min(q[0], k.a[0]); q[1] = Math.min(q[1], k.a[1]); q[2] = Math.max(q[2], k.b[0]); q[3] = Math.max(q[3], k.b[1]); } harita.sinir = q.map(x => Math.max(-9000, Math.min(9000, x))); }   // sınırı yazılmamış harita (antrenman alanı): kutulardan
-  dunya = dunyaYap(harita, window.HARITA.R, dokular, gurultu, modeller); sahne.add(dunya);
+  dunya = dunyaYap(harita, window.HARITA.R, dokular, gurultu, modeller, isikler[kisaAd(harita.ad)] || null); sahne.add(dunya); bilgi.isik = !!dunya.userData.isik;
   const s = harita.sinir, mx = (s[0] + s[2]) / 2, my = (s[1] + s[3]) / 2;
   gunesHedef.position.set(mx, my, 0); gunes.position.copy(gunesYonu).multiplyScalar(2600).add(gunesHedef.position); gunesHedef.updateMatrixWorld(); gunes.updateMatrixWorld();
   const bak = new THREE.Matrix4().lookAt(gunes.position, gunesHedef.position, THREE.Object3D.DEFAULT_UP).setPosition(gunes.position).invert(), kam = gunes.shadow.camera;
@@ -166,7 +172,10 @@ function ciz(g) {
   silahlar.guncelle(g.el, dt, kamera, elKamera, g);
   kisiler.guncelle(g.oyuncular || [], dt);
   efektler.guncelle(dt, kamera, R.domElement.height);
-  besteci.render(dt);
+  // Doğrudan yol: sahne, ardından eldeki silah aynı hedefe. Derinlik arada silinmez (kare ortasında silmek bu ekran kartında 0,3 ms tutuyor): silah derinlik aralığının
+  // en öndeki onda birine sıkıştırılır. Dünyada o aralığa düşen tek yer kameraya 2,2 birimden yakın olandır; oyuncu gövdesi hiçbir şeye o kadar yaklaşamaz.
+  if (ayar.dogrudan) { const gl = R.getContext(); R.setRenderTarget(null); R.autoClear = true; R.render(sahne, kamera); R.autoClear = false; gl.depthRange(0, 0.1); try { R.render(elSahne, elKamera); } finally { gl.depthRange(0, 1); R.autoClear = true; } }
+  else besteci.render(dt);
   bilgi.kare++; sonZaman += dt;
 }
 

@@ -1,7 +1,7 @@
-Meydan 0.6.0: 1v1 düello. Özgün bir oyundur; adı, haritaları, silahları, modelleri ve sesleri başka bir oyundan alınmamıştır.
+Meydan 0.6.1: 1v1 düello. Özgün bir oyundur; adı, haritaları, silahları, modelleri ve sesleri başka bir oyundan alınmamıştır.
 
 Kullanılan açık bileşenler:
-- three.js 0.187.0 (MIT lisansı; metni: s-61cfb3d1/kutuphane/three/LICENSE). https://threejs.org
+- three.js 0.187.0 (MIT lisansı; metni: s-006457df/kutuphane/three/LICENSE). https://threejs.org
 - Dokular, gökyüzü ve eşya modelleri: Poly Haven (CC0). https://polyhaven.com
 - Manken ve hareketleri: Quaternius, "Universal Animation Library" (CC0). https://opengameart.org/content/universal-animation-library
 - Birinci şahıs kolları: "FPS arms (rigged only)" (CC0). https://opengameart.org/content/fps-arms-rigged-only

@@ -8,23 +8,109 @@ const DER = Math.PI / 180, METRE = 39.37;
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), M4 = () => new THREE.Matrix4();
 const BIR = new THREE.Vector3(1, 1, 1);
 
-// ---------- kol dokusu: ten dokusundan yalnız ışık-gölge ayrıntısı alınır; renk köşe renginden gelir (kol yeni ve eldiven) ----------
-function kolDokusu(resim) {
-  const w = resim.width, h = resim.height, t = document.createElement('canvas'); t.width = w; t.height = h;
-  const c = t.getContext('2d', { willReadFrequently: true }); c.drawImage(resim, 0, 0);
-  const d = c.getImageData(0, 0, w, h), p = d.data, N = w * h, dolu = new Uint8Array(N);
-  for (let i = 0; i < N; i++) {
-    if (p[i * 4] + p[i * 4 + 1] + p[i * 4 + 2] <= 40) continue;
-    dolu[i] = 1; const k = Math.min(255, 255 * (0.42 + 0.62 * (p[i * 4] * 0.5 + p[i * 4 + 1] * 0.35 + p[i * 4 + 2] * 0.15) / 160)); p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = k;
+// ---------- kol dokusu: kumaş yen ve eldiven; köşelerin durağan yerinden hesaplanır, UV adalarına boyanır (fotoğraf doku kullanılmaz) ----------
+const DOKU_N = 2048, TAKIM_RENK = [[36, 82, 160], [200, 140, 44]], IKI_PI = Math.PI * 2;
+const TAB = new Float32Array(65536); { let s = 12345; for (let i = 0; i < 65536; i++) { s = (Math.imul(s, 1664525) + 1013904223) | 0; TAB[i] = (s >>> 8) / 16777216; } }
+function tab(u, v, pu) {   // yumuşak gürültü 0..1; u ekseni "pu" hücrede bir yinelenir (kolun çevresinde ek yeri kalmasın)
+  const xi = Math.floor(u), yi = Math.floor(v); let fx = u - xi, fy = v - yi; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+  const x0 = ((xi % pu) + pu) % pu, x1 = (x0 + 1) % pu, y0 = (yi & 255) << 8, y1 = ((yi + 1) & 255) << 8;
+  const a = TAB[y0 + x0], b = TAB[y0 + x1], ab = a + (b - a) * fx, c = TAB[y1 + x0]; return ab + (c + (TAB[y1 + x1] - c) * fx - ab) * fy;
+}
+const adim = (a, b, x) => { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); };
+const bayt = x => x <= 0 ? 0 : x >= 1 ? 255 : (x * 255 + 0.5) | 0;
+// k: kol tarafının çerçevesi; (x, y, z): yüzey noktasının durağan yeri (metre); nb: yüzeyin elin sırtına bakışı (-1..1); pk: üçgenin parmak kemiği (yoksa null)
+// o: [kırmızı, yeşil, mavi, yükseklik, pürüz, takım bandı payı]
+function kolRenk(k, x, y, z, nb, pk, o) {
+  const dx = x - k.E0.x, dy = y - k.E0.y, dz = z - k.E0.z, a = dx * k.d0.x + dy * k.d0.y + dz * k.d0.z, tF = a / k.L;
+  const ang = Math.atan2(dx * k.e2.x + dy * k.e2.y + dz * k.e2.z, dx * k.e1.x + dy * k.e1.y + dz * k.e1.z), A = ang / IKI_PI;
+  let r, g, b, h, ro, bant = 0;
+  if (tF < 0.86) {   // ---- kumaş yen ----
+    const man = tF > 0.75, zarf = 0.3 + 0.7 * Math.exp(-(((tF - 0.03) / 0.21) ** 2)) + 0.45 * Math.exp(-(((tF - 0.68) / 0.06) ** 2));
+    const n1 = tab(A * 6 + 3, a * 24, 6), n2 = tab(A * 5 + 40, a * 34 + 9, 5);
+    let F = Math.sin(a * IKI_PI / 0.021 + ang + 6.5 * n1) * zarf * (0.4 + 1.1 * n2) + 0.4 * Math.sin(a * IKI_PI / 0.052 + 2 * ang + 5 * n2);   // kırışık: dirsekte sık, kol boyunca çapraz
+    if (man) F *= 0.12; F = F > 1.1 ? 1.1 : F < -1.1 ? -1.1 : F;
+    const wa = a / 0.003, wb = A * 84, orgu = Math.sin(IKI_PI * wa) * Math.sin(IKI_PI * wb), ra = a / 0.0075, rb = A * 34, kare = ra - Math.floor(ra) < 0.14 || rb - Math.floor(rb) < 0.14 ? 1 : 0;
+    let c = (1 + 0.15 * F) * (1 + 0.085 * orgu + 0.07 * kare) * (0.93 + 0.14 * tab(A * 12 + 7, a * 50, 12));
+    h = 0.5 + 0.27 * F + 0.045 * orgu + 0.04 * kare;
+    const ds = (Math.PI - Math.abs(ang)) * 0.04, dk = wa / 1.4, dk2 = wb / 1.4;   // kol boyunca dikiş (serçe parmak tarafı)
+    if (ds < 0.0045) { c *= 0.95; h += 0.05; if (ds < 0.0007) { c *= 0.62; h -= 0.12; } else if (ds > 0.0026 && ds < 0.0036 && dk - Math.floor(dk) < 0.6) { c *= 1.22; h += 0.05; } }
+    if (man) { const m = (tF - 0.75) * k.L; c *= 0.93; h += 0.1; if (m < 0.0008) { c *= 0.7; h -= 0.12; } else if (m > 0.0028 && m < 0.0037 && dk2 - Math.floor(dk2) < 0.6) { c *= 1.22; h += 0.05; } if (tF > 0.853) { c *= 0.55; h -= 0.15; } }   // manşet
+    r = 0.36 * c; g = 0.375 * c; b = 0.235 * c; ro = 0.95 - 0.05 * orgu;
+  } else {   // ---- eldiven ----
+    const wx = x - k.W0.x, wy = y - k.W0.y, wz = z - k.W0.z, hx = (wx * k.f0.x + wy * k.f0.y + wz * k.f0.z) / k.Lm, hs = wx * k.s0.x + wy * k.s0.y + wz * k.s0.z;
+    const sirt = adim(-0.05, 0.25, nb), tane = tab(hs * 1500 + 50, hx * k.Lm * 1500, 256);
+    if (tF < 0.985) {   // örme bilek, üstünde takım bandı
+      const fit = Math.sin(ang * 64); let c = 0.105 * (1 + 0.2 * fit) * (0.9 + 0.2 * tane); h = 0.42 + 0.1 * fit; ro = 0.96;
+      if (tF > 0.895 && tF < 0.94) { bant = 0.84 + 0.2 * tane; h = 0.64; ro = 0.8; if (Math.min(tF - 0.895, 0.94 - tF) * k.L < 0.0007) bant *= 0.6; }
+      if (tF < 0.867) c *= 0.6;
+      r = g = b = c;
+    } else {
+      const orgu = Math.sin(hs * IKI_PI / 0.0019) * Math.sin(hx * k.Lm * IKI_PI / 0.0019);
+      let c = 0.118 * (1 + 0.1 * orgu * sirt) * (0.88 + 0.24 * tane), av = 0.85 + 0.3 * tane;
+      h = 0.5 + 0.05 * orgu * sirt + 0.1 * (tane - 0.5); ro = 0.74 + 0.1 * sirt;
+      if (sirt > 0.5) {   // sırt: bilek kayışı, panel dikişi
+        if (hx > 0.05 && hx < 0.21) { c *= 1.5; h += 0.1; if (Math.min(hx - 0.05, 0.21 - hx) * k.Lm < 0.0008) { c *= 0.5; h -= 0.1; } }
+        else if (Math.abs(hx - 0.46) < 0.006) { c *= 0.55; h -= 0.1; }
+      }
+      const km = adim(0.81, 0.845, hx) * (1 - adim(1.1, 1.14, hx)) * adim(k.hsP - 0.011, k.hsP - 0.007, hs) * (1 - adim(k.hsI + 0.007, k.hsI + 0.011, hs)) * adim(0.15, 0.3, nb);
+      if (km > 0) {   // parmak kökü koruması: dört tümsekli sert panel
+        const lob = 0.5 + 0.5 * Math.cos(IKI_PI * (hs - k.hsP) / ((k.hsI - k.hsP) / 3));
+        c += (0.05 + 0.03 * lob - c) * km; h += km * (0.2 + 0.2 * lob); ro += (0.4 - ro) * km; if (km < 0.6) c *= 0.7 + 0.5 * km;
+      }
+      if (pk) {
+        const qa = (x - pk.H.x) * pk.A.x + (y - pk.H.y) * pk.A.y + (z - pk.H.z) * pk.A.z, de = Math.min(pk.no > 1 ? Math.abs(qa) : 1, pk.no < 3 ? Math.abs(qa - pk.len) : 1), yn = Math.abs(nb);
+        if (de < 0.0048 && km <= 0) { const kor = Math.sin(qa * IKI_PI / 0.0024) * sirt; c *= 1 + 0.34 * kor; h += 0.16 * kor; }   // boğum körüğü
+        if (yn < 0.14) { c *= 0.62 + 2.7 * yn; h -= 0.1 * (1 - yn / 0.14); }                                                    // parmak yan dikişi
+        if (pk.no === 3 && qa > pk.len * 0.45) av *= 0.8;
+      }
+      r = 0.305 * av + (c - 0.305 * av) * sirt; g = 0.288 * av + (c - 0.288 * av) * sirt; b = 0.262 * av + (c - 0.262 * av) * sirt;   // avuç: açık gri süet
+    }
   }
-  for (let tur = 0; tur < 8; tur++) {   // ada kenarları dışa taşırılır (küçük boyutlu kopyalarda koyu dikiş olmasın)
-    const yeni = [];
-    for (let i = 0; i < N; i++) { if (dolu[i]) continue; const x = i % w; let k = -1; if (x > 0 && dolu[i - 1]) k = i - 1; else if (x < w - 1 && dolu[i + 1]) k = i + 1; else if (i >= w && dolu[i - w]) k = i - w; else if (i < N - w && dolu[i + w]) k = i + w; if (k >= 0) yeni.push(i, k); }
-    for (let j = 0; j < yeni.length; j += 2) { const i = yeni[j], k = yeni[j + 1]; p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = p[k * 4]; dolu[i] = 1; }
+  o[0] = r; o[1] = g; o[2] = b; o[3] = h; o[4] = ro; o[5] = bant;
+}
+// Kol ağının üçgenleri UV uzayında taranır; her doku noktası kolRenk ile boyanır. Renk dokusu + ayrıntı dokusu (R: yükseklik, G: pürüz) döner.
+function kolBoya(ag, yan) {
+  const t0 = performance.now(), N = DOKU_N, geo = ag.geometry, P = geo.attributes.position, NR = geo.attributes.normal, UV = geo.attributes.uv, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, ix = geo.index, kem = ag.skeleton.bones;
+  const nV = P.count, X = new Float32Array(nV * 3), NB = new Float32Array(nV), SOL = new Uint8Array(nV), v = V(), v2 = V();
+  const kemik = kem.map(b => {   // parmak kemikleri: baş, eksen, boy, boğum sırası
+    if (!/^(f_|thumb)/.test(b.name) || !b.children.length) return null;
+    const H = V().setFromMatrixPosition(b.matrixWorld), A = V().setFromMatrixPosition(b.children[0].matrixWorld).sub(H), len = A.length();
+    return len < 1e-6 ? null : { H, A: A.normalize(), len, no: +(b.name.match(/0(\d)/) || [0, 1])[1] };
+  });
+  const taraf = kem.map(b => /R(_end|control)?$/.test(b.name) ? 0 : /L(_end|control)?$/.test(b.name) ? 1 : -1);
+  for (let i = 0; i < nV; i++) {
+    let en = 0, eb = 0; for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j); if (w > en) { en = w; eb = SI.getComponent(i, j); } }
+    v.fromBufferAttribute(P, i); v2.fromBufferAttribute(NR, i).add(v);
+    ag.applyBoneTransform(i, v).applyMatrix4(ag.matrixWorld); ag.applyBoneTransform(i, v2).applyMatrix4(ag.matrixWorld); v2.sub(v); const boy = v2.length() || 1;
+    const sol = taraf[eb] >= 0 ? taraf[eb] : v.distanceToSquared(yan.R.E0) < v.distanceToSquared(yan.L.E0) ? 0 : 1, k = sol ? yan.L : yan.R;
+    X[i * 3] = v.x; X[i * 3 + 1] = v.y; X[i * 3 + 2] = v.z; SOL[i] = sol; NB[i] = v2.dot(k.arka0) / boy;
+    // yen: kumaş koldan biraz bol dursun (köşe, yüzey yönünde dışa alınır; eldiven yerinde kalır, bilekte basamak oluşur)
+    const dx = v.x - k.E0.x, dy = v.y - k.E0.y, dz = v.z - k.E0.z, a = dx * k.d0.x + dy * k.d0.y + dz * k.d0.z;
+    if (a < 0.86 * k.L) { const A = Math.atan2(dx * k.e2.x + dy * k.e2.y + dz * k.e2.z, dx * k.e1.x + dy * k.e1.y + dz * k.e1.z) / IKI_PI, bol = (0.0035 + 0.006 * tab(A * 5 + 11, a * 20 + 5, 5)) / boy; P.setXYZ(i, P.getX(i) + NR.getX(i) * bol, P.getY(i) + NR.getY(i) * bol, P.getZ(i) + NR.getZ(i) * bol); }
   }
-  for (let i = 0; i < N; i++) if (!dolu[i]) p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = 150;
-  c.putImageData(d, 0, 0);
-  const doku = new THREE.CanvasTexture(t); doku.colorSpace = THREE.SRGBColorSpace; doku.anisotropy = 4; return doku;
+  P.needsUpdate = true;
+  const renk = new Uint8Array(N * N * 4), ayr = new Uint8Array(N * N * 4), dolu = new Uint8Array(N * N), bantM = new Uint8Array(N * N), o = [0, 0, 0, 0, 0, 0], agir = new Float32Array(kem.length), PAY = 2.5;
+  for (let q = 0; q < N * N * 4; q += 4) { renk[q] = 92; renk[q + 1] = 96; renk[q + 2] = 60; renk[q + 3] = 255; ayr[q] = 128; ayr[q + 1] = 240; ayr[q + 3] = 255; }
+  for (let t = 0, nT = (ix ? ix.count : nV) / 3; t < nT; t++) {
+    const i0 = ix ? ix.getX(t * 3) : t * 3, i1 = ix ? ix.getX(t * 3 + 1) : t * 3 + 1, i2 = ix ? ix.getX(t * 3 + 2) : t * 3 + 2;
+    const x0 = UV.getX(i0) * N, y0 = UV.getY(i0) * N, x1 = UV.getX(i1) * N, y1 = UV.getY(i1) * N, x2 = UV.getX(i2) * N, y2 = UV.getY(i2) * N, alan = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0), A = Math.abs(alan);
+    if (A < 1e-7) continue;
+    agir.fill(0); let pk = null, en = 0;   // üçgenin baskın kemiği (parmak ayrıntıları için)
+    for (let u = 0; u < 3; u++) { const i = u === 0 ? i0 : u === 1 ? i1 : i2; for (let j = 0; j < 4; j++) { const b = SI.getComponent(i, j); agir[b] += SW.getComponent(i, j); if (agir[b] > en) { en = agir[b]; pk = kemik[b]; } } }
+    const k = SOL[i0] ? yan.L : yan.R, m0 = -PAY * Math.hypot(x2 - x1, y2 - y1) / A, m1 = -PAY * Math.hypot(x2 - x0, y2 - y0) / A, m2 = -PAY * Math.hypot(x1 - x0, y1 - y0) / A;
+    const xa = Math.max(0, Math.floor(Math.min(x0, x1, x2) - PAY)), xb = Math.min(N - 1, Math.ceil(Math.max(x0, x1, x2) + PAY)), ya = Math.max(0, Math.floor(Math.min(y0, y1, y2) - PAY)), yb = Math.min(N - 1, Math.ceil(Math.max(y0, y1, y2) + PAY));
+    const a0 = i0 * 3, a1 = i1 * 3, a2 = i2 * 3;
+    for (let py = ya; py <= yb; py++) for (let px = xa; px <= xb; px++) {
+      const ex = px + 0.5 - x0, ey = py + 0.5 - y0, w1 = (ex * (y2 - y0) - (x2 - x0) * ey) / alan, w2 = ((x1 - x0) * ey - ex * (y1 - y0)) / alan, w0 = 1 - w1 - w2, q = py * N + px;
+      if (w0 < 0 || w1 < 0 || w2 < 0) { if (dolu[q] || w0 < m0 || w1 < m1 || w2 < m2) continue; dolu[q] = 1; } else dolu[q] = 2;   // ada kenarı 2-3 nokta dışa taşırılır (küçük kopyalarda dikiş olmasın)
+      kolRenk(k, w0 * X[a0] + w1 * X[a1] + w2 * X[a2], w0 * X[a0 + 1] + w1 * X[a1 + 1] + w2 * X[a2 + 1], w0 * X[a0 + 2] + w1 * X[a1 + 2] + w2 * X[a2 + 2], w0 * NB[i0] + w1 * NB[i1] + w2 * NB[i2], pk, o);
+      const q4 = q * 4; renk[q4] = bayt(o[0]); renk[q4 + 1] = bayt(o[1]); renk[q4 + 2] = bayt(o[2]); ayr[q4] = bayt(o[3]); ayr[q4 + 1] = bayt(o[4]); bantM[q] = o[5] > 0 ? Math.max(1, bayt(o[5] * 0.96)) : 0;
+    }
+  }
+  let nB = 0; for (let q = 0; q < N * N; q++) if (bantM[q]) nB++;
+  const bantI = new Uint32Array(nB), bantS = new Uint8Array(nB); nB = 0; for (let q = 0; q < N * N; q++) if (bantM[q]) { bantI[nB] = q; bantS[nB++] = bantM[q]; }
+  const doku = (veri, renkli) => { const d = new THREE.DataTexture(veri, N, N, THREE.RGBAFormat); if (renkli) d.colorSpace = THREE.SRGBColorSpace; d.generateMipmaps = true; d.minFilter = THREE.LinearMipmapLinearFilter; d.magFilter = THREE.LinearFilter; d.anisotropy = 8; d.needsUpdate = true; return d; };
+  return { renk: doku(renk, true), ayrinti: doku(ayr, false), veri: renk, bantI, bantS, ms: Math.round(performance.now() - t0) };
 }
 
 // ---------- kollar: iskelet her karede tutuş noktalarına göre yerleştirilir ----------
@@ -41,10 +127,10 @@ class Kollar {
       k.kontrol = B['hand' + X + 'control']; k.C0 = yer('hand' + X + 'control'); k.qC0 = don('hand' + X + 'control'); k.W0 = yer('hand' + X);
       const I = yer('f_index01' + X), M = yer('f_middle01' + X), P = yer('f_pinky01' + X);
       const f0 = M.clone().sub(k.W0).normalize(), s0 = I.clone().sub(P); s0.addScaledVector(f0, -s0.dot(f0)).normalize(); const n0 = f0.clone().cross(s0);
-      k.B0t = M4().makeBasis(f0, s0, n0).transpose(); k.arka0 = sag ? n0.clone() : n0.clone().negate(); k.s0 = s0;
+      k.B0t = M4().makeBasis(f0, s0, n0).transpose(); k.arka0 = sag ? n0.clone() : n0.clone().negate(); k.s0 = s0; k.f0 = f0; k.Lm = M.distanceTo(k.W0); k.hsI = I.clone().sub(k.W0).dot(s0); k.hsP = P.clone().sub(k.W0).dot(s0);
       k.G0 = k.W0.clone().addScaledVector(M.clone().sub(k.W0), 0.62).addScaledVector(k.arka0, -0.016);   // avuç içindeki tutuş noktası
       k.kontrolUstTers = M4().copy(k.kontrol.parent.matrixWorld).invert();
-      k.onKol = B['forearm' + X]; k.E0 = yer('forearm' + X); k.qF0 = don('forearm' + X); const uc = yer('forearm' + X + '_end'); k.L = uc.distanceTo(k.E0); k.d0 = uc.sub(k.E0).normalize();
+      k.onKol = B['forearm' + X]; k.E0 = yer('forearm' + X); k.qF0 = don('forearm' + X); const uc = yer('forearm' + X + '_end'); k.L = uc.distanceTo(k.E0); k.d0 = uc.sub(k.E0).normalize(); k.e1 = k.s0.clone().addScaledVector(k.d0, -k.s0.dot(k.d0)).normalize(); k.e2 = k.arka0.clone().addScaledVector(k.d0, -k.arka0.dot(k.d0)); k.e2.addScaledVector(k.e1, -k.e2.dot(k.e1)).normalize();
       k.ustKol = B['upper_arm' + X]; k.U0 = yer('upper_arm' + X); k.qU0 = don('upper_arm' + X); k.Lu = k.E0.distanceTo(k.U0); k.du0 = k.E0.clone().sub(k.U0).normalize();
       k.ustKolUstTers = M4().copy(k.ustKol.parent.matrixWorld).invert();
       k.parmak = [];
@@ -58,20 +144,16 @@ class Kollar {
         k.bas.push({ b, q0: b.quaternion.clone(), buk: k.arka0.clone().multiplyScalar(sag ? -1 : 1).applyQuaternion(ters), karsi: f0.clone().multiplyScalar(sag ? -1 : 1).applyQuaternion(ters) });
       }
     }
+    this.doku = kolBoya(this.ag, this.yan);   // kök ölçeklenmeden önce: durağan yerler metre biriminde okunur
     this.kok.scale.setScalar(METRE); ust.add(this.kok);
-    this.malzeme = new THREE.MeshStandardMaterial({ map: kolDokusu(resim.image), roughness: 0.84, metalness: 0, envMapIntensity: 0.6, vertexColors: true }); this.ag.material = this.malzeme; this.ag.frustumCulled = false; this.takim = -1;
-    // köşe başına "el payı": el ve parmak kemiklerine bağlı ağırlık toplamı (bilekte eldiven ile kol yeni ayrılır)
-    const geo = this.ag.geometry, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, elMi = this.ag.skeleton.bones.map(b => /^(hand|palm|f_|thumb)/.test(b.name));
-    this.elPay = new Float32Array(si.count);
-    for (let i = 0; i < si.count; i++) { let t = 0; for (let j = 0; j < 4; j++) if (elMi[si.getComponent(i, j)]) t += sw.getComponent(i, j); const x = Math.min(1, Math.max(0, (t - 0.3) / 0.4)); this.elPay[i] = x * x * (3 - 2 * x); }
-    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(si.count * 3), 3));
+    this.malzeme = new THREE.MeshStandardMaterial({ map: this.doku.renk, bumpMap: this.doku.ayrinti, bumpScale: 2.2, roughnessMap: this.doku.ayrinti, roughness: 1, metalness: 0 }); this.ag.material = this.malzeme; this.ag.frustumCulled = false; this.takim = -1;
     this.g = { f: V(), s: V(), n: V(), R: M4(), Bt: M4(), qR: Q(), q: Q(), q2: Q(), C: V(), W: V(), E: V(), U: V(), d: V(), v: V(), v2: V(), m: M4(), mu: M4(), mf: M4(), t: M4() };
   }
-  takimVer(takim) {
+  takimVer(takim) {   // takım rengi yalnız bilekteki dar bantta
     if (takim === this.takim) return; this.takim = takim;
-    const kol = new THREE.Color().setRGB(...(takim ? [0.5, 0.46, 0.3] : [0.2, 0.27, 0.42]), THREE.SRGBColorSpace), eldiven = new THREE.Color().setRGB(0.15, 0.15, 0.165, THREE.SRGBColorSpace), r = this.ag.geometry.attributes.color;
-    for (let i = 0; i < r.count; i++) { const e = this.elPay[i]; r.setXYZ(i, kol.r + (eldiven.r - kol.r) * e, kol.g + (eldiven.g - kol.g) * e, kol.b + (eldiven.b - kol.b) * e); }
-    r.needsUpdate = true;
+    const d = this.doku, c = TAKIM_RENK[takim ? 1 : 0], p = d.veri;
+    for (let j = 0; j < d.bantI.length; j++) { const q = d.bantI[j] * 4, s = d.bantS[j] / 255; p[q] = c[0] * s; p[q + 1] = c[1] * s; p[q + 2] = c[2] * s; }
+    d.renk.needsUpdate = true;
   }
   // p: avuç noktası, f: parmak yönü (bilekten parmak köklerine), a: avucun baktığı yön (hepsi W uzayında, birim: oyun birimi). dirsek, omuz: yaklaşık yerler.
   yerlestir(X, h, dirsek, omuz) {
@@ -132,7 +214,7 @@ function hedefKar(h, k, w) {   // h ← h ile k arası (w = 1 ise k)
   return h;
 }
 // Atış başına görünen geri tepme (birim) ve namlu kalkışı (derece), namlu alevi boyu.
-const TEPKI = [{ geri: 0.95, kalk: 1.1, alev: 5.2 }, { geri: 1.5, kalk: 5.2, alev: 4.2 }, { geri: 2.4, kalk: 3.4, alev: 7 }, { geri: 0.6, kalk: 0.8, alev: 3.8 }, { geri: 0.75, kalk: 0.85, alev: 4.6 }, { geri: 0.7, kalk: 2.6, alev: 1.1 }, { geri: 0, kalk: 0, alev: 0 }];
+const TEPKI = [{ geri: 1.5, kalk: 1.5, alev: 5.2 }, { geri: 1.7, kalk: 6.5, alev: 4.2 }, { geri: 3.4, kalk: 4.6, alev: 7 }, { geri: 0.85, kalk: 0.9, alev: 3.8 }, { geri: 1.05, kalk: 1.05, alev: 4.6 }, { geri: 0.9, kalk: 3.2, alev: 1.1 }, { geri: 0, kalk: 0, alev: 0 }];
 
 function alevDokusu() {
   const t = document.createElement('canvas'); t.width = t.height = 128; const c = t.getContext('2d');
@@ -162,7 +244,7 @@ export class Silahlar {
     const kg = new THREE.CylinderGeometry(0.16, 0.16, 1, 8); kg.rotateZ(Math.PI / 2);
     this.kovanlar = []; for (let i = 0; i < 10; i++) { const k = new THREE.Mesh(kg, this.M.pirinc); k.visible = false; k.frustumCulled = false; this.kok.add(k); this.kovanlar.push({ ag: k, v: V(), w: V(), t: 9 }); }
     this.no = -1; this.deneme = null; this.mW = M4(); this.mP = M4();
-    this.d = { zaman: 0, bobFaz: 0, bob: 0, sx: 0, sy: 0, yaw: null, pitch: 0, geri: 0, kalk: 0, yan: 0, don: 0, inis: 0, hava: 0, yerde: true, dusey: 0, sonAtis: 9, bicakT: 9, sapla: false, bos: 9, alevT: 0, kovanSira: 0, kovanBekle: -1 };
+    this.d = { zaman: 0, bobFaz: 0, bob: 0, sx: 0, sy: 0, yaw: null, pitch: 0, geri: 0, geriV: 0, kalk: 0, kalkV: 0, yan: 0, don: 0, inis: 0, hava: 0, yerde: true, dusey: 0, sonAtis: 9, bicakT: 9, sapla: false, bos: 9, alevT: 0, kovanSira: 0, kovanBekle: -1 };
     this.g = { sag: hedefYeni(), sol: hedefYeni(), k: hedefYeni(), dirsek: V(), omuz: V(), v: V(), v2: V() };
   }
   // Uzaktan görünen oyuncunun elindeki silah: aynı geometri ve malzemelerle bir kopya.
@@ -194,8 +276,8 @@ export class Silahlar {
   // ---- olaylar (yerel oyuncu) ----
   ates(no) {
     const D = this.d, T = TEPKI[no] || TEPKI[0], tn = this.model[no] && this.model[no].tanim; if (!tn) return;
-    D.geri = Math.min(3.2, D.geri + T.geri); D.kalk = Math.min(9, D.kalk + T.kalk); D.yan += (Math.random() - 0.5) * T.kalk * 0.5; D.don += (Math.random() - 0.5) * T.kalk * 1.2; D.sonAtis = 0;
-    if (T.alev > 0) { D.alevT = 0.045; const b = T.alev * (0.85 + Math.random() * 0.3); this.alev.scale.set(b, b, 1); this.alev.material.rotation = Math.random() * 6.283; this.alev.position.fromArray(tn.namlu); this.alev.position.x += b * 0.22; this.isik.position.fromArray(tn.namlu); }
+    D.geri = Math.min(T.geri * 1.7, Math.max(0, D.geri) + T.geri); D.geriV = 0; D.kalk = Math.min(T.kalk * 2.2, Math.max(0, D.kalk) + T.kalk); D.kalkV = 0; D.yan += (Math.random() - 0.5) * T.kalk * 0.5; D.don += (Math.random() - 0.5) * T.kalk * 1.2; D.sonAtis = 0;
+    if (T.alev > 0) { D.alevT = 0.012; const b = T.alev * (0.85 + Math.random() * 0.3); this.alev.scale.set(b, b, 1); this.alev.material.rotation = Math.random() * 6.283; this.alev.position.fromArray(tn.namlu); this.alev.position.x += b * 0.22; this.isik.position.fromArray(tn.namlu); }
     if (tn.kovan) { if (tn.tur === 'nisanci') D.kovanBekle = 0.52; else this.kovanAt(tn); }
   }
   kovanAt(tn) {
@@ -215,39 +297,44 @@ export class Silahlar {
   guncelle(el, dt, kamera, elKamera, cz) {
     const D = this.d, G = this.g, no = el && el.no >= 0 && !((el.durbun || 0) > 0.6) ? el.no : -1;
     D.zaman += dt; D.sonAtis += dt; D.bicakT += dt; D.bos += dt;
-    if (no !== this.no) { if (this.no >= 0) this.model[this.no].grup.visible = false; this.no = no; if (no >= 0) this.model[no].grup.visible = true; D.geri = D.kalk = D.yan = D.don = 0; }
+    if (no !== this.no) {   // gizlenme (dürbün, ölüm) silah değişimi sayılmaz: dürbünlü atışın geri tepmesi dürbün kapanınca görünsün
+      if (this.no >= 0) this.model[this.no].grup.visible = false; this.no = no;
+      if (no >= 0) { this.model[no].grup.visible = true; if (no !== this.sonNo) D.geri = D.geriV = D.kalk = D.kalkV = D.yan = D.don = 0; this.sonNo = no; }
+    }
     this.kollar.kok.visible = no >= 0; this.alev.visible = false; this.isik.intensity = 0;
     for (const k of this.kovanlar) { if (k.t > 0.75) { k.ag.visible = false; continue; } k.t += dt; k.v.z -= 420 * dt; k.ag.position.addScaledVector(k.v, dt); k.ag.rotation.x += k.w.x * dt; k.ag.rotation.y += k.w.y * dt; k.ag.rotation.z += k.w.z * dt; }
-    if (no < 0) return;
+    if (no < 0) { D.alevT = 0; D.yaw = null; return; }   // gizliyken alev bekletilmez, bakış izlenmez (dönüşte silah sıçramasın)
     const md = this.model[no], tn = md.tanim, dr = tn.durus, cek = el.cek === undefined ? 1 : el.cek, dol = el.doldur || 0, tur = tn.tur;
     this.kollar.takimVer(el.takim ? 1 : 0);
+    { const sh = this.kok.parent, km = this.kollar.malzeme; if (sh && sh.environment && km.envMap !== sh.environment) { km.envMap = sh.environment; km.envMapIntensity = 0.6 * (sh.environmentIntensity === undefined ? 1 : sh.environmentIntensity); if (sh.environmentRotation) km.envMapRotation.copy(sh.environmentRotation); km.needsUpdate = true; } }   // kollarda çevre ışığı kısılır (r187: envMapIntensity yalnız envMap verilmişse işler)
     // ---- genel hareketler ----
     const hizPay = el.yerde === false ? 0 : Math.min(1, (el.hiz || 0) / 250);
     D.bob += (hizPay - D.bob) * (1 - Math.exp(-dt * 9)); if (hizPay > 0.04) D.bobFaz += dt * 6.411;
-    const bobY = Math.sin(D.bobFaz) * 0.3 * D.bob, bobZ = Math.sin(D.bobFaz * 2) * 0.13 * D.bob - 0.42 * D.bob;
-    if (cz && D.yaw !== null && dt > 0) { let dy = cz.yaw - D.yaw; dy -= 360 * Math.round(dy / 360); const hx = Math.max(-1.7, Math.min(1.7, dy / dt * 0.005)), hy = Math.max(-1.4, Math.min(1.4, (cz.pitch - D.pitch) / dt * 0.005)), k = 1 - Math.exp(-dt * 11); D.sx += (hx - D.sx) * k; D.sy += (hy - D.sy) * k; }
+    const bobY = Math.sin(D.bobFaz) * 0.36 * D.bob, bobZ = Math.sin(D.bobFaz * 2) * 0.16 * D.bob - 0.42 * D.bob;
+    if (cz && D.yaw !== null && dt > 0) { let dy = cz.yaw - D.yaw; dy -= 360 * Math.round(dy / 360); const hx = Math.max(-0.95, Math.min(0.95, dy / dt * 0.0032)), hy = Math.max(-0.7, Math.min(0.7, (cz.pitch - D.pitch) / dt * 0.0032)), k = 1 - Math.exp(-dt * 26); D.sx += (hx - D.sx) * k; D.sy += (hy - D.sy) * k; }   // bakış gecikmesi: en çok ~1 derece, çabuk toplanır
     if (cz) { D.yaw = cz.yaw; D.pitch = cz.pitch; }
-    const us = Math.exp(-dt * 18), us2 = Math.exp(-dt * 13); D.geri *= us; D.kalk *= us2; D.yan *= us2; D.don *= us2;
+    for (let kalan = Math.min(dt, 0.1); kalan > 1e-5; kalan -= 0.004) { const h = Math.min(0.004, kalan); D.geriV += (-1900 * D.geri - 52 * D.geriV) * h; D.geri += D.geriV * h; D.kalkV += (-900 * D.kalk - 46 * D.kalkV) * h; D.kalk += D.kalkV * h; }   // geri tepme: atışta anında tam değer, yaylı hızlı dönüş, az taşma
+    const us2 = Math.exp(-dt * 15); D.yan *= us2; D.don *= us2;
     if (el.yerde !== false && !D.yerde && D.dusey < -120) D.inis = Math.min(1, -D.dusey / 520);
     D.yerde = el.yerde !== false; D.dusey = el.dusey || 0; D.inis *= Math.exp(-dt * 7); D.hava += ((D.yerde ? 0 : 1) - D.hava) * (1 - Math.exp(-dt * 8));
     const comel = el.comel || 0, nefes = Math.sin(D.zaman * 1.4);
     // ---- çekme ----
-    const hizli = tur === 'tabanca' || tur === 'bicak', kalkis = 1 - ara(cek, 0, hizli ? 0.34 : 0.42);
+    const hizli = tur === 'tabanca' || tur === 'bicak', esik = hizli ? 0.34 : 0.42, kalkis = 1 - ara(cek, 0, esik), otur = cek < 1 ? gd(cek, esik * 0.7, esik, esik + 0.02, esik + 0.24) : 0;   // otur: yükselişin sonunda küçük taşma, sonra yerine oturma
     // ---- silaha özel: doldurma, kurma, sürgü, bıçak ----
     let roll = 0, pitch = 0, yaw = 0, ox = 0, oy = 0, oz = 0, sarjor = 0, sarjorGizli = false, surgu = 0, surguDon = 0, solSarjor = 0, solKurma = 0, solAsagi = 0, sagKurma = 0;
     if (dol > 0 && tur !== 'bicak') {
       const t = dol;
       if (tur === 'tufek' || tur === 'hafif') {
-        const egik = gd(t, 0, 0.12, 0.84, 1); roll = 22 * egik; pitch = 11 * egik; yaw = 7 * egik; oy = 1.7 * egik; oz = 1.5 * egik;
+        const egik = gd(t, 0, 0.12, 0.84, 1); roll = 26 * egik; pitch = 15 * egik; yaw = 8 * egik; oy = 2.2 * egik; oz = 3.4 * egik; ox = -1.2 * egik;
         solSarjor = gd(t, 0.02, 0.13, 0.6, 0.7); sarjor = gd(t, 0.17, 0.3, 0.44, 0.585); sarjorGizli = t > 0.31 && t < 0.43;
         oz += 0.35 * gd(t, 0.575, 0.6, 0.61, 0.68);
         solKurma = gd(t, 0.62, 0.73, 0.86, 0.97); surgu = gd(t, 0.74, 0.81, 0.83, 0.86); roll += (tn.kurma && tn.kurma.tur === 'kurmaSag' ? -46 : 4) * gd(t, 0.64, 0.74, 0.86, 0.96);
       } else if (tur === 'tabanca') {
-        const egik = gd(t, 0, 0.12, 0.8, 1); roll = 30 * egik; pitch = 20 * egik; yaw = 8 * egik; oy = 1.8 * egik; oz = 3.6 * egik; ox = -1.0 * egik;
+        const egik = gd(t, 0, 0.12, 0.8, 1); roll = 30 * egik; pitch = 20 * egik; yaw = 8 * egik; oy = 1.8 * egik; oz = 4.2 * egik; ox = -1.0 * egik;
         solAsagi = gd(t, 0.03, 0.14, 0.3, 0.4); sarjor = t < 0.3 ? ara(t, 0.1, 0.24) * 1.6 : 1 - ara(t, 0.3, 0.52); sarjorGizli = t > 0.23 && t < 0.31; solSarjor = t > 0.28 ? gd(t, 0.28, 0.32, 0.56, 0.64) : 0;
         surgu = gd(t, 0.02, 0.06, 0.7, 0.725); oz += 0.4 * gd(t, 0.515, 0.54, 0.55, 0.62); pitch += 5 * gd(t, 0.7, 0.72, 0.73, 0.8);
       } else if (tur === 'nisanci') {
-        const egik = gd(t, 0, 0.1, 0.88, 1); roll = 16 * egik; pitch = 8 * egik; yaw = 5 * egik; oy = 1.2 * egik; oz = 1.0 * egik;
+        const egik = gd(t, 0, 0.1, 0.88, 1); roll = 18 * egik; pitch = 11 * egik; yaw = 5 * egik; oy = 1.4 * egik; oz = 2.6 * egik;
         solSarjor = gd(t, 0.02, 0.11, 0.48, 0.57); sarjor = gd(t, 0.14, 0.24, 0.36, 0.47); sarjorGizli = t > 0.25 && t < 0.35; oz += 0.3 * gd(t, 0.46, 0.48, 0.49, 0.55);
         const u = (t - 0.56) / 0.36; if (u > 0 && u < 1) { sagKurma = gd(u, 0, 0.22, 0.8, 1); const c = (u - 0.22) / 0.56; surguDon = gd(c, 0, 0.2, 0.8, 1); surgu = gd(c, 0.2, 0.46, 0.56, 0.8); }
       }
@@ -265,30 +352,32 @@ export class Silahlar {
       if (D.sapla && t < 0.75) { const a = gd(t, 0, 0.13, 0.3, 0.62); ox += 9 * a; oz += 2.2 * a; oy += 2.6 * a; pitch -= 34 * a; yaw += 10 * a; ox -= 2.2 * gd(t, 0, 0.05, 0.06, 0.13); }
       else if (!D.sapla && t < 0.45) { const a = ara(t, 0, 0.2), geriDon = 1 - ara(t, 0.24, 0.45), b = a * geriDon, kurulma = gd(t, 0, 0.05, 0.06, 0.12); oy += (6.5 * a - 1.5 * kurulma) * geriDon; oz += (-1.4 * a + 0.8 * kurulma) * geriDon; ox += 3.2 * Math.sin(a * Math.PI) * geriDon; yaw += 42 * b - 12 * kurulma; roll += -55 * b; pitch -= 14 * b; }
     }
-    if (md.parca.sarjor) { const s = md.parca.sarjor, y = tn.sarjorYon, ev = tn.eksen.sarjor, yol = 9.5 * sarjor; s.position.set(ev[0] + y[0] * yol, ev[1] + y[1] * yol, ev[2] + y[2] * yol); s.rotation.y = -0.16 * Math.min(1, sarjor * 3); s.visible = !sarjorGizli; s.updateMatrix(); }
+    if (md.parca.sarjor) { const s = md.parca.sarjor, y = tn.sarjorYon, ev = tn.eksen.sarjor, yol = 9.5 * sarjor; s.position.set(ev[0] + y[0] * yol, ev[1] + y[1] * yol, ev[2] + y[2] * yol); s.rotation.y = -0.24 * Math.min(1, sarjor * 3); s.visible = !sarjorGizli; s.updateMatrix(); }
     if (md.parca.surgu) { const s = md.parca.surgu, ev = tn.eksen.surgu; s.position.set(ev[0] - tn.surguYol * surgu, ev[1], ev[2]); s.rotation.x = -surguDon * 1.1; s.updateMatrix(); }
+    const tetikCek = tur === 'bicak' ? 0 : Math.max(0, 1 - D.sonAtis / 0.11);   // tetik: atışta çekilir, bırakılır (dönme noktası eksen.tetik)
+    if (md.parca.tetik && tn.eksen.tetik) { const s = md.parca.tetik, ev = tn.eksen.tetik, p0 = s.userData.p0 || (s.userData.p0 = s.position.toArray()), th = 0.36 * tetikCek, dx = p0[0] - ev[0], dz = p0[2] - ev[2], co = Math.cos(th), si = Math.sin(th); s.position.set(ev[0] + dx * co + dz * si, p0[1], ev[2] - dx * si + dz * co); s.rotation.y = th; s.updateMatrix(); }
     // ---- duruş ----
     const T = this.tutucu, S = this.salla, tp = el.tepme || SIFIR;
-    S.rotation.set(0, -(tp[1] + D.sy * 0.6) * DER, (tp[0] - D.sx * 0.7) * DER, 'ZYX'); S.updateMatrix();
-    T.position.set(dr.p[0] - D.geri + ox - kalkis * 3 - comel * 0.4 + nefes * 0.03, dr.p[1] + bobY + D.sx * 0.12 + oy + D.yan * 0.03, dr.p[2] + bobZ + oz - kalkis * 11 - D.inis * 1.7 + D.hava * 0.4 + comel * 0.25 - D.sy * 0.1 + Math.sin(D.zaman * 0.9) * 0.035);
-    T.rotation.set((dr.roll || 0) * DER + (roll + D.don + kalkis * 16 + comel * 2.5 + bobY * 1.6) * DER, -(dr.pitch + pitch + D.kalk * (hizli ? 1 : 0.55) - kalkis * 40 - D.inis * 3.5 + D.hava * 1.6 + nefes * 0.12) * DER, (dr.yaw + yaw + D.yan - bobY * 0.9) * DER, 'ZYX'); T.updateMatrix();
+    S.rotation.set(0, -(tp[1] + D.sy) * DER, (tp[0] - D.sx) * DER, 'ZYX'); S.updateMatrix();
+    T.position.set(dr.p[0] - D.geri + ox - kalkis * 3 - comel * 0.4 + nefes * 0.05, dr.p[1] + bobY + D.sx * 0.1 + oy + D.yan * 0.03 + Math.sin(D.zaman * 0.63 + 1) * 0.045, dr.p[2] + bobZ + oz - kalkis * 11 + otur * 0.35 - D.inis * 1.7 + D.hava * 0.4 + comel * 0.25 - D.sy * 0.1 + Math.sin(D.zaman * 0.9) * 0.06 - D.geri * 0.06);
+    T.rotation.set((dr.roll || 0) * DER + (roll + D.don + kalkis * 16 + comel * 2.5 + bobY * 1.6) * DER, -(dr.pitch + pitch + D.kalk + otur * 2.4 - kalkis * 40 - D.inis * 3.5 + D.hava * 1.6 + nefes * 0.15) * DER, (dr.yaw + yaw + D.yan - bobY * 0.9) * DER, 'ZYX'); T.updateMatrix();
     this.mW.multiplyMatrices(S.matrix, T.matrix);
-    if (D.alevT > 0) { D.alevT -= dt; this.alev.visible = true; this.isik.intensity = 2600; }
+    if (D.alevT > 0) { D.alevT -= dt; this.alev.visible = true; this.isik.intensity = 500; }   // güçlü ışık gövdenin ince pürüzünde kare kare parıldıyordu
     // ---- eller ----
     const sagTut = tn.sag.tur || 'kabza';
-    hedefYaz(G.sag, sagTut, tn.sag.p, this.mW);
+    hedefYaz(G.sag, sagTut, tn.sag.p, this.mW); if (sagTut === 'kabza') { G.sag.pr[0][1] += 10 * tetikCek; G.sag.pr[0][2] += 6 * tetikCek; }
     if (sagKurma > 0 && tn.kurma) { this.mP.multiplyMatrices(this.mW, md.parca.surgu.matrix); const e = tn.eksen.surgu, q = tn.kurma.p; hedefKar(G.sag, hedefYaz(G.k, tn.kurma.tur, [q[0] - e[0], q[1] - e[1], q[2] - e[2]], this.mP), sagKurma); }
     if (tur === 'bicak' && D.bos < 0) G.sag.p.z -= 0;
-    this.kollar.yerlestir('R', G.sag, G.dirsek.set(-4 + ox * 0.3, -10.5, -18), G.omuz.set(-15, -9, -9));
+    this.kollar.yerlestir('R', G.sag, tur === 'bicak' ? G.dirsek.set(4, -11.5, -9.5) : G.dirsek.set(-4 + ox * 0.3, -11, -19), G.omuz.set(-15, -9, -9));
     if (tn.sol) {
       hedefYaz(G.sol, tn.sol.tur, tn.sol.p, this.mW);
       if (solSarjor > 0 && tn.sarjorTut) { this.mP.multiplyMatrices(this.mW, md.parca.sarjor.matrix); const e = tn.eksen.sarjor, q = tn.sarjorTut.p; hedefKar(G.sol, hedefYaz(G.k, tn.sarjorTut.tur, [q[0] - e[0], q[1] - e[1], q[2] - e[2]], this.mP), solSarjor); }
       if (solKurma > 0 && tn.kurma && tn.kurma.el !== 'R') { this.mP.multiplyMatrices(this.mW, md.parca.surgu.matrix); const e = tn.eksen.surgu, q = tn.kurma.p; hedefKar(G.sol, hedefYaz(G.k, tn.kurma.tur, [q[0] - e[0], q[1] - e[1], q[2] - e[2]], this.mP), solKurma); }
       if (solAsagi > 0) { hedefYaz(G.k, 'bos', [6, 6, -16], KIMLIK); hedefKar(G.sol, G.k, solAsagi); }
     } else hedefYaz(G.sol, 'bos', [2, 12, -26], KIMLIK);
-    this.kollar.yerlestir('L', G.sol, G.dirsek.set(-2, 9.5, -19), G.omuz.set(-15, 8, -10));
-    if (this.deneme) { const q = this.deneme, c = p => [-p[1], p[2], -p[0]]; elKamera.up.set(0, 1, 0); elKamera.position.set(...c(q.poz)); elKamera.lookAt(...c(q.hedef)); if (q.fov) { elKamera.fov = q.fov; elKamera.updateProjectionMatrix(); } this.denemeVardi = true; }
-    else if (this.denemeVardi) { this.denemeVardi = false; elKamera.position.set(0, 0, 0); elKamera.quaternion.identity(); elKamera.fov = 62; elKamera.updateProjectionMatrix(); }
+    this.kollar.yerlestir('L', G.sol, hizli ? G.dirsek.set(-2, 4, -22) : G.dirsek.set(4, 1, -22), G.omuz.set(-15, 8, -10));   // sol dirsek aşağıda: ön kol ekrana alt kenardan, silahın altından girer
+    if (this.deneme) { if (!this.denemeVardi) this.denemeFov = elKamera.fov; const q = this.deneme, c = p => [-p[1], p[2], -p[0]]; elKamera.up.set(0, 1, 0); elKamera.position.set(...c(q.poz)); elKamera.lookAt(...c(q.hedef)); if (q.fov) { elKamera.fov = q.fov; elKamera.updateProjectionMatrix(); } this.denemeVardi = true; }
+    else if (this.denemeVardi) { this.denemeVardi = false; elKamera.position.set(0, 0, 0); elKamera.quaternion.identity(); elKamera.fov = this.denemeFov || 62; elKamera.updateProjectionMatrix(); }
   }
 }
 const SIFIR = [0, 0], KIMLIK = new THREE.Matrix4();
