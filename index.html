@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meydan: 1v1 düello</title>
 <link rel="icon" href="data:,">
-<script type="importmap">{"imports":{"three":"./s-241d2592/kutuphane/three/build/three.module.js","three/addons/":"./s-241d2592/kutuphane/three/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./s-61cfb3d1/kutuphane/three/build/three.module.js","three/addons/":"./s-61cfb3d1/kutuphane/three/examples/jsm/"}}</script>
 <script>window.MEYDAN_KOK = 'varlik/'; if (/[?&]test=1/.test(location.search)) window.__meydanTest = true;</script>
 <style>
   :root { --vurgu: #f0863a; --yazi: #eef1f5; --soluk: #a3adba; --cizgi: rgba(255,255,255,.13); --nBoy: 7px; --nBosluk: 4px; --nKalin: 2px; --nRenk: #39ff88; }
@@ -17,7 +17,7 @@
   .pil { position: absolute; background: rgba(13,16,21,.58); border-radius: 10px; padding: 8px 12px; }
   #olcum { left: 14px; top: 14px; font-size: 12.5px; line-height: 1.55; color: #d3d9e2; }
   #olcum b { color: #fff; font-weight: 600; }
-  #hiz { left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 13px; color: #d3d9e2; min-width: 120px; text-align: center; }
+  #hiz { left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 13px; color: #d3d9e2; min-width: 120px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
   #hiz b { color: #fff; font-size: 17px; font-weight: 700; }
   #sayim { right: 14px; top: 14px; font-size: 12.5px; line-height: 1.55; text-align: right; color: #d3d9e2; }
   #sayim b { color: #fff; font-weight: 600; }
@@ -132,7 +132,7 @@
 </div>
 <div id="perde">
   <div id="pano">
-    <h1>Meydan <small>1v1 düello · sürüm 0.5</small></h1>
+    <h1>Meydan <small>1v1 düello · sürüm 0.6</small></h1>
     <p id="aciklama">Bota karşı turlu 1v1. Her tur iki taraf karşı uçta doğar; rakibini indiren turu alır, hedef tura ilk ulaşan maçı kazanır. Antrenman alanında hareketi ve silahları rahatça deneyebilirsin.</p>
     <div id="sonucKart" hidden><b></b><span></span><span></span></div>
     <div class="secim">
@@ -175,17 +175,17 @@
     <div id="ayarlar"></div>
   </div>
 </div>
-<script src="s-241d2592/src/sim.js"></script>
-<script src="s-241d2592/src/harita.js"></script>
-<script src="s-241d2592/src/mac.js"></script>
-<script src="s-241d2592/src/bot.js"></script>
-<script src="s-241d2592/src/ses.js"></script>
-<script src="s-241d2592/src/ag/kodla.js"></script>
-<script src="s-241d2592/src/ag/tasima.js"></script>
-<script src="s-241d2592/src/ag/oda.js"></script>
-<script src="s-241d2592/src/ag/istemci.js"></script>
-<script src="s-241d2592/src/ag/bulus.js"></script>
-<script src="s-241d2592/src/ag/rtc.js"></script>
-<script type="module" src="s-241d2592/src/oyun.js"></script>
+<script src="s-61cfb3d1/src/sim.js"></script>
+<script src="s-61cfb3d1/src/harita.js"></script>
+<script src="s-61cfb3d1/src/mac.js"></script>
+<script src="s-61cfb3d1/src/bot.js"></script>
+<script src="s-61cfb3d1/src/ses.js"></script>
+<script src="s-61cfb3d1/src/ag/kodla.js"></script>
+<script src="s-61cfb3d1/src/ag/tasima.js"></script>
+<script src="s-61cfb3d1/src/ag/oda.js"></script>
+<script src="s-61cfb3d1/src/ag/istemci.js"></script>
+<script src="s-61cfb3d1/src/ag/bulus.js"></script>
+<script src="s-61cfb3d1/src/ag/rtc.js"></script>
+<script type="module" src="s-61cfb3d1/src/oyun.js"></script>
 </body>
 </html>
