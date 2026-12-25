@@ -15,11 +15,31 @@ const KUMAS_GLSL = `
   float kGur(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(kKar(i), kKar(i + vec3(1.0, 0.0, 0.0)), f.x), mix(kKar(i + vec3(0.0, 1.0, 0.0)), kKar(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
                mix(mix(kKar(i + vec3(0.0, 0.0, 1.0)), kKar(i + vec3(1.0, 0.0, 1.0)), f.x), mix(kKar(i + vec3(0.0, 1.0, 1.0)), kKar(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z); }`;
+// Görünürlük (0.7): oyuncu "ışık ve gölgeden adamı görmek zor" dedi; ölçüm de öyle gösterdi (gölgedeki rakip ile arkasındaki yerin parlaklığı aynıydı).
+// Üç şey birlikte çalışır:
+//  1) üniforma orta-açık ve doygun takım rengi, teçhizat koyu: açık zeminde koyu parçalar, koyu zeminde açık parçalar ayrılır (RENK tablosu);
+//  2) taban ışığı (kTaban): gövdenin ışıması yayılma rengi × kTaban'ın altına düşmez, yani gölgedeki adam kararmaz;
+//  3) kenar ışığı (kKenar): bakışa yan duran yüzeyler en az bu kadar parlar; siluetin çevresi koyu zeminde belirir.
+// 2 ve 3 "en az" kuralıdır: güneşte zaten parlak olan yüzeye bir şey eklemez, parlama yapmaz. İki takıma da aynı uygulanır.
+// Ölçüm (arac/gorunur.js, 45 bakış çifti, Harman): taban 0,95 → 1,3 gölgedeki renk farkını 20,6'dan 25,6'ya çıkardı; beyaz kenar ışığını güçlendirmek ise
+// farkı düşürdü (rengi beyaza çekiyor). Bu yüzden kenar ışığı parçanın kendi rengine boyanır ve ölçülü tutulur; asıl işi taban ışığı ve üniforma rengi yapar.
+// Yayındaki değerlerle (taban 1,15, boyalı kenar, son renkler) kırmızı takımın ortanca farkı Harman'da 26,5 (gölgede 27,9), Çarşı'da 25,9; mavi takımın 27,5 ve 30,5.
+// Düzeltmeden önce 8,1 ve 10,2 idi. Ölçümün sınırları arac/gorunur.js başında yazılı.
+export const GORUNUR = { kKenar: { value: new THREE.Color(0.6, 0.57, 0.52) }, kTaban: { value: 1.15 } };
+const GORUNUR_GLSL = `{ float kf = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ); kf *= kf * sqrt( kf );
+      vec3 kTon = mix( vec3( 1.0 ), diffuseColor.rgb / max( 0.04, max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) ), 0.65 );
+      outgoingLight = max( max( outgoingLight, diffuseColor.rgb * kTaban ), kKenar * kTon * kf ); }
+    #include <opaque_fragment>`;
+function belirgin(m) {   // kumaş deseni olmayan parçalar (kayış, cam) için yalnız taban ve kenar ışığı. Rakibin silahı eldeki silahla aynı malzemeyi paylaşır, ona uygulanmaz.
+  m.onBeforeCompile = sh => { sh.uniforms.kKenar = GORUNUR.kKenar; sh.uniforms.kTaban = GORUNUR.kTaban;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 kKenar; uniform float kTaban;').replace('#include <opaque_fragment>', GORUNUR_GLSL); };
+  m.customProgramCacheKey = () => 'belirgin'; return m;
+}
 function kumas(m, guc, olcek) {
   m.onBeforeCompile = sh => {
-    sh.uniforms.kGuc = { value: new THREE.Vector2(guc[0], guc[1]) }; sh.uniforms.kOlcek = { value: olcek };
+    sh.uniforms.kGuc = { value: new THREE.Vector2(guc[0], guc[1]) }; sh.uniforms.kOlcek = { value: olcek }; sh.uniforms.kKenar = GORUNUR.kKenar; sh.uniforms.kTaban = GORUNUR.kTaban;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKumas; uniform float kOlcek;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKumas = position * kOlcek;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + KUMAS_GLSL)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 kKenar; uniform float kTaban;\n' + KUMAS_GLSL).replace('#include <opaque_fragment>', GORUNUR_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float kn = kGur(vKumas * 0.15) * 0.62 + kGur(vKumas * 0.41 + 7.3) * 0.38;
           diffuseColor.rgb *= mix(1.0, 0.58, kGuc.x * (1.0 - smoothstep(0.40, 0.45, kn))) * mix(1.0, 1.34, kGuc.x * smoothstep(0.58, 0.63, kn)) * (1.0 + kGuc.y * (kGur(vKumas * 2.6) - 0.5)); }`);
@@ -39,8 +59,10 @@ const SOL_TABANCA = new V3(2.3, -4.5, -4.4);  // kabza üstünden sol bileğe (t
 const SINIF = ['tufek', 'tabanca', 'tufek', 'tufek', 'tufek', 'tabanca', 'bicak'];
 const ON_EL = [10, 0, -0.6];
 const RENK = [
-  { ust: 0x1b2a4a, alt: 0x141d33, eklem: 0x0b0f18, bot: 0x0d0d0f, eldiven: 0x101114, bas: 0x12161f, yelek: 0x0f1626, teci: 0x1c2740, kask: 0x16213a, serit: 0x0a0e18 },
-  { ust: 0x7d7148, alt: 0x5a5535, eklem: 0x2b2919, bot: 0x2a2118, eldiven: 0x2d2a1e, bas: 0x26271d, yelek: 0x3c4226, teci: 0x4c5230, kask: 0x474e2c, serit: 0x20221a }
+  // 0.7: mavi takım ve kırmızı takım. Üst (gömlek, kollar) doygun takım rengi, pantolon koyu nötr, yelek ve teçhizat koyu, kask takım renginde.
+  // Haki üniforma sıcak renkli duvarlara, lacivert de gölgeye karışıyordu; kehribar denendi, güneşli sarı sıvada kayboldu (en düşük fark 8), kırmızıda 13.
+  { ust: 0x3f73b3, alt: 0x363f52, eklem: 0x1a2536, bot: 0x15161a, eldiven: 0x1b1d22, bas: 0x1c2230, yelek: 0x1f2a3d, teci: 0x2a3a55, kask: 0x33507f, serit: 0x121824 },
+  { ust: 0xdb4a2f, alt: 0x5a3f38, eklem: 0x2e1b17, bot: 0x1a1513, eldiven: 0x221c1a, bas: 0x2a1f1c, yelek: 0x3a2a26, teci: 0x4d322b, kask: 0x9a3a2a, serit: 0x231614 }
 ];
 
 const sik = (a, x, y) => (a < x ? x : a > y ? y : a), yumus = t => (t = sik(t, 0, 1), t * t * (3 - 2 * t));
@@ -135,12 +157,12 @@ export class Kisiler {
     const bk = this.basKutu = new THREE.Box3(), gk = this.govdeKutu = new THREE.Box3(), v = new V3(), c = new THREE.Color();
     const adlar = aglar.map(o => { const g = o.geometry, l = []; for (let i = 0; i < g.attributes.position.count; i++) l.push(baskin(g, i)); return l; });
     aglar.forEach((o, m) => { const g = o.geometry; for (let i = 0; i < g.attributes.position.count; i++) { v.fromBufferAttribute(g.attributes.position, i).multiplyScalar(INC); if (adlar[m][i] === ad[bas]) bk.expandByPoint(v); else if (/spine00[23]/.test(adlar[m][i]) && v.y > 47 && v.y < 54) gk.expandByPoint(v); } });
-    this.malzeme = kumas(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }), [1, 0.16], INC);
-    this.yelekMalzeme = [0, 1].map(t => kumas(new THREE.MeshStandardMaterial({ color: RENK[t].yelek, roughness: 0.9, side: THREE.DoubleSide }), [0.45, 0.2], 1));
-    this.techizat = [0, 1].map(t => kumas(new THREE.MeshStandardMaterial({ color: RENK[t].teci, roughness: 0.85 }), [0.35, 0.2], 1));
-    this.kaskMalzeme = [0, 1].map(t => kumas(new THREE.MeshStandardMaterial({ color: RENK[t].kask, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide }), [0.3, 0.1], 1));
-    this.seritMalzeme = [0, 1].map(t => new THREE.MeshStandardMaterial({ color: RENK[t].serit, roughness: 0.7 }));
-    this.camMalzeme = new THREE.MeshStandardMaterial({ color: 0x08090b, roughness: 0.18, metalness: 0.3 });
+    this.malzeme = kumas(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }), [0.3, 0.16], INC);
+    this.yelekMalzeme = [0, 1].map(t => kumas(new THREE.MeshStandardMaterial({ color: RENK[t].yelek, roughness: 0.9, side: THREE.DoubleSide }), [0.2, 0.2], 1));
+    this.techizat = [0, 1].map(t => kumas(new THREE.MeshStandardMaterial({ color: RENK[t].teci, roughness: 0.85 }), [0.2, 0.2], 1));
+    this.kaskMalzeme = [0, 1].map(t => kumas(new THREE.MeshStandardMaterial({ color: RENK[t].kask, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide }), [0.15, 0.1], 1));
+    this.seritMalzeme = [0, 1].map(t => belirgin(new THREE.MeshStandardMaterial({ color: RENK[t].serit, roughness: 0.7 })));
+    this.camMalzeme = belirgin(new THREE.MeshStandardMaterial({ color: 0x08090b, roughness: 0.18, metalness: 0.3 })); this.gorunur = GORUNUR;
     // Takım başına renkli gövde: köşe rengi, köşeyi en çok çeken kemiğe göre
     this.govde = [0, 1].map(t => aglar.map((o, m) => {
       const g = o.geometry, y = new THREE.BufferGeometry(), n = g.attributes.position.count, r = new Float32Array(n * 3), eklem = /Joint/i.test(o.material.name), R = RENK[t];

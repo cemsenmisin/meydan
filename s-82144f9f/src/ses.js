@@ -383,6 +383,7 @@
     doldur() { const t = ac.currentTime; hisirti(t, 0.04, 'bandpass', 1800, 900, 2, 0.3, 1); hisirti(t + 0.28, 0.05, 'bandpass', 1200, 700, 2, 0.28, 0.9); },
     doldu() { const t = ac.currentTime; hisirti(t, 0.035, 'bandpass', 2400, 1500, 2.5, 0.35, 1); hisirti(t + 0.09, 0.03, 'bandpass', 3200, 2200, 3, 0.3, 1); },
     silah() { const t = ac.currentTime; hisirti(t, 0.09, 'bandpass', 900, 2200, 1.2, 0.16, 1); },
+    incele() { const t = ac.currentTime; hisirti(t, 0.15, 'bandpass', 600, 1500, 0.8, 0.07, 1); hisirti(t + 0.11, 0.05, 'bandpass', 2000, 1300, 2, 0.05, 1); },   // silah elde çevrilirken kumaş hışırtısı ve hafif tıkırtı (kısık)
     bitti() { const t = ac.currentTime; ton(t, 0.16, 'triangle', 660, 660, 0.25); ton(t + 0.17, 0.3, 'triangle', 880, 880, 0.25); },
     aci(g) { const t = ac.currentTime, k = 0.5 + 0.5 * Math.min(1, g / 60); ton(t, 0.12, 'sine', 150, 60, 0.5 * k); hisirti(t, 0.07, 'lowpass', 700, 200, 0.7, 0.4 * k, 0.8); ton(t + 0.02, 0.25, 'sine', 2600, 2400, 0.05 * k); },   // mermi yedin
     durbun() { const t = ac.currentTime; hisirti(t, 0.03, 'bandpass', 2600, 1800, 3, 0.2, 1); },

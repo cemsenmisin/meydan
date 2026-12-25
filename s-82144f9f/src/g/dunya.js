@@ -118,7 +118,10 @@ const ton = (r, t, oyna) => { const k = 1 + (r() - 0.5) * oyna; return [t[0] * k
 // ---------- malzemeler ----------
 // Pişmiş dolaylı ışık katı: gökyüzünün dağınık ortam ışığı yerine köşelerdeki "isik" değeri kullanılır (gölgede kalan köşe koyu, güneşli zemine bakan duvar aydınlık).
 // Güneş gerçek zamanlı kalır. Kabartma dokusu, ışığın çoğunun yukarıdan geldiği varsayımıyla pişmiş ışığı da biraz oynatır (gölgede yüzeyler dümdüz görünmesin).
-const ISIK = { olcek: { value: 2.6 }, acik: { value: 2.2 } };
+// DOLAYLI: pişmiş dolaylı ışığın kazancı (dolgu ışığı). 1 iken gölgeler gerçekçi ama oyun için fazla koyuydu: oyuncu boyundaki piksellerin dörtte biri
+// neredeyse siyahtı (L* < 15), gölgedeki rakip seçilmiyordu. 1,6 ile gölgedeki sıva L* 27'den 40'a çıkar; güneşli yerler pek değişmez (0.7).
+const DOLAYLI = 1.6;
+export const ISIK = { olcek: { value: 2.6 * DOLAYLI }, acik: { value: 2.2 * DOLAYLI } };
 const ISIK_PARCA = `
 #if defined( RE_IndirectDiffuse )
   vec3 isikYon = normalize( nonPerturbedNormal + 0.7 * normalize( ( viewMatrix * vec4( 0.0, 0.0, 1.0, 0.0 ) ).xyz ) );
@@ -596,8 +599,8 @@ export function dunyaKur(harita, R, D, G, M, isik) {
   const Y = yiginKur(harita, R, esya);
   // Pişmiş ışık dosyası bu geometriye aitse kullanılır; değilse (harita değişti, dosya eski) düz ortam ışığına dönülür.
   let veri = null;
-  if (isik && isik.byteLength === ISIK_BASLIK + Y.os.length * 3) { const b = new DataView(isik); if (b.getUint32(0, true) === ISIK_IMZA && b.getUint32(4, true) === Y.os.length && b.getUint32(8, true) === Y.ozet()) { veri = new Uint8Array(isik, ISIK_BASLIK); ISIK.olcek.value = b.getFloat32(12, true); ISIK.acik.value = b.getFloat32(16, true); } }
-  if (!veri) { ISIK.olcek.value = 2.6; ISIK.acik.value = 2.2; }
+  if (isik && isik.byteLength === ISIK_BASLIK + Y.os.length * 3) { const b = new DataView(isik); if (b.getUint32(0, true) === ISIK_IMZA && b.getUint32(4, true) === Y.os.length && b.getUint32(8, true) === Y.ozet()) { veri = new Uint8Array(isik, ISIK_BASLIK); ISIK.olcek.value = b.getFloat32(12, true) * DOLAYLI; ISIK.acik.value = b.getFloat32(16, true) * DOLAYLI; } }
+  if (!veri) { ISIK.olcek.value = 2.6 * DOLAYLI; ISIK.acik.value = 2.2 * DOLAYLI; }
   grup.userData.isik = !!veri; grup.userData.ornek = Y.os.length;
   for (const ag of Y.aglar(ad => (ad === 'zemin' ? zm : malAl(ad)), veri)) grup.add(ag);
   // arka plan (duvarların ötesi): pişmiş ışığı yoktur; açık gök ışığının biraz altında, hafif mavi bir değer alır

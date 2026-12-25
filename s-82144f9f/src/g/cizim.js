@@ -10,7 +10,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
-import { dokuYukle, gurultuDokusu, dunyaKur as dunyaYap } from './dunya.js';
+import { dokuYukle, gurultuDokusu, dunyaKur as dunyaYap, ISIK } from './dunya.js';
 import { Silahlar } from './silah.js';
 import { Kisiler } from './kisi.js';
 import { Efektler } from './efekt.js';
@@ -188,7 +188,7 @@ const CIZIM = {
   bitir: () => { const gl = R.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, tekPiksel); },   // ölçüm için: bir piksel okumak ekran kartının sıradaki bütün işi bitirmesini bekletir
   iz: (a, b, guc) => efektler.iz(a, b, guc), temizle: kisilerDe => { efektler.temizle(); if (kisilerDe) kisiler.temizle(); }, vurus: (p, n, tur) => efektler.vurus(p, n, tur), alev: (p, yalnizIsik) => efektler.alev(p, yalnizIsik),
   rakipNamlu: id => kisiler.namlu(id), kisiOlay: (id, olay, ek) => kisiler.olay(id, olay, ek),
-  get gunesYonu() { return [gunesYonu.x, gunesYonu.y, gunesYonu.z]; }, get cizici() { return R; }, get sahne() { return sahne; }, get kamera() { return kamera; }, get el() { return silahlar; }, get ic() { return { besteci, aoGecis, isilti, smaa, fxaa, gunes, elGecis, dunya, kisiler }; }, THREE
+  get gunesYonu() { return [gunesYonu.x, gunesYonu.y, gunesYonu.z]; }, get cizici() { return R; }, get sahne() { return sahne; }, get kamera() { return kamera; }, get el() { return silahlar; }, get ic() { return { besteci, aoGecis, isilti, smaa, fxaa, gunes, elGecis, dunya, kisiler, ISIK }; }, THREE
 };
 window.CIZIM = CIZIM;
 export default CIZIM;
