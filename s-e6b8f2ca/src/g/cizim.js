@@ -174,7 +174,7 @@ function ciz(g) {
   efektler.guncelle(dt, kamera, R.domElement.height);
   // Doğrudan yol: sahne, ardından eldeki silah aynı hedefe. Derinlik arada silinmez (kare ortasında silmek bu ekran kartında 0,3 ms tutuyor): silah derinlik aralığının
   // en öndeki onda birine sıkıştırılır. Dünyada o aralığa düşen tek yer kameraya 2,2 birimden yakın olandır; oyuncu gövdesi hiçbir şeye o kadar yaklaşamaz.
-  if (ayar.dogrudan) { const gl = R.getContext(); R.setRenderTarget(null); R.autoClear = true; R.render(sahne, kamera); R.autoClear = false; gl.depthRange(0, 0.1); R.render(elSahne, elKamera); gl.depthRange(0, 1); R.autoClear = true; }
+  if (ayar.dogrudan) { const gl = R.getContext(); R.setRenderTarget(null); R.autoClear = true; R.render(sahne, kamera); R.autoClear = false; gl.depthRange(0, 0.1); try { R.render(elSahne, elKamera); } finally { gl.depthRange(0, 1); R.autoClear = true; } }
   else besteci.render(dt);
   bilgi.kare++; sonZaman += dt;
 }

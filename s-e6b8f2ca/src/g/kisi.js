@@ -6,6 +6,27 @@ import * as THREE from 'three';
 import { clone as iskeletKopya } from 'three/addons/utils/SkeletonUtils.js';
 
 const DER = Math.PI / 180, INC = 39.37;
+// Kumaş deseni: düz renkli manken "oyuncak" gibi duruyordu. Duruş konumuna (kemikler oynamadan önceki yer) bağlı üç boyutlu gürültüyle
+// koyu ve açık kamuflaj lekeleri + ince dokuma; doku dosyası gerekmez, hareket ederken desen kumaşa yapışık kalır.
+// guc: [leke, dokuma] (0 = yok), olcek: geometri biriminden inçe çarpan.
+const KUMAS_GLSL = `
+  varying vec3 vKumas; uniform vec2 kGuc;
+  float kKar(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+  float kGur(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(kKar(i), kKar(i + vec3(1.0, 0.0, 0.0)), f.x), mix(kKar(i + vec3(0.0, 1.0, 0.0)), kKar(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+               mix(mix(kKar(i + vec3(0.0, 0.0, 1.0)), kKar(i + vec3(1.0, 0.0, 1.0)), f.x), mix(kKar(i + vec3(0.0, 1.0, 1.0)), kKar(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z); }`;
+function kumas(m, guc, olcek) {
+  m.onBeforeCompile = sh => {
+    sh.uniforms.kGuc = { value: new THREE.Vector2(guc[0], guc[1]) }; sh.uniforms.kOlcek = { value: olcek };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKumas; uniform float kOlcek;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKumas = position * kOlcek;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + KUMAS_GLSL)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { float kn = kGur(vKumas * 0.15) * 0.62 + kGur(vKumas * 0.41 + 7.3) * 0.38;
+          diffuseColor.rgb *= mix(1.0, 0.58, kGuc.x * (1.0 - smoothstep(0.40, 0.45, kn))) * mix(1.0, 1.34, kGuc.x * smoothstep(0.58, 0.63, kn)) * (1.0 + kGuc.y * (kGur(vKumas * 2.6) - 0.5)); }`);
+  };
+  m.customProgramCacheKey = () => 'kumas';
+  return m;
+}
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion;
 const CEVIR = new Q4(0.5, 0.5, 0.5, 0.5), CEVIR_TERS = CEVIR.clone().invert();   // manken → oyuncu (x ileri, y sol, z yukarı)
 const EX = new V3(1, 0, 0), EY = new V3(0, 1, 0), EZ = new V3(0, 0, 1);
@@ -18,8 +39,8 @@ const SOL_TABANCA = new V3(2.3, -4.5, -4.4);  // kabza üstünden sol bileğe (t
 const SINIF = ['tufek', 'tabanca', 'tufek', 'tufek', 'tufek', 'tabanca', 'bicak'];
 const ON_EL = [10, 0, -0.6];
 const RENK = [
-  { ust: 0x1b2a4a, alt: 0x141d33, eklem: 0x0b0f18, bot: 0x0d0d0f, eldiven: 0x101114, bas: 0xb98a68, yelek: 0x0f1626, teci: 0x1c2740, kask: 0x16213a, serit: 0x0a0e18 },
-  { ust: 0x7d7148, alt: 0x5a5535, eklem: 0x2b2919, bot: 0x2a2118, eldiven: 0x2d2a1e, bas: 0xb98a68, yelek: 0x3c4226, teci: 0x4c5230, kask: 0x474e2c, serit: 0x20221a }
+  { ust: 0x1b2a4a, alt: 0x141d33, eklem: 0x0b0f18, bot: 0x0d0d0f, eldiven: 0x101114, bas: 0x12161f, yelek: 0x0f1626, teci: 0x1c2740, kask: 0x16213a, serit: 0x0a0e18 },
+  { ust: 0x7d7148, alt: 0x5a5535, eklem: 0x2b2919, bot: 0x2a2118, eldiven: 0x2d2a1e, bas: 0x26271d, yelek: 0x3c4226, teci: 0x4c5230, kask: 0x474e2c, serit: 0x20221a }
 ];
 
 const sik = (a, x, y) => (a < x ? x : a > y ? y : a), yumus = t => (t = sik(t, 0, 1), t * t * (3 - 2 * t));
@@ -114,10 +135,10 @@ export class Kisiler {
     const bk = this.basKutu = new THREE.Box3(), gk = this.govdeKutu = new THREE.Box3(), v = new V3(), c = new THREE.Color();
     const adlar = aglar.map(o => { const g = o.geometry, l = []; for (let i = 0; i < g.attributes.position.count; i++) l.push(baskin(g, i)); return l; });
     aglar.forEach((o, m) => { const g = o.geometry; for (let i = 0; i < g.attributes.position.count; i++) { v.fromBufferAttribute(g.attributes.position, i).multiplyScalar(INC); if (adlar[m][i] === ad[bas]) bk.expandByPoint(v); else if (/spine00[23]/.test(adlar[m][i]) && v.y > 47 && v.y < 54) gk.expandByPoint(v); } });
-    this.malzeme = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
-    this.yelekMalzeme = [0, 1].map(t => new THREE.MeshStandardMaterial({ color: RENK[t].yelek, roughness: 0.9, side: THREE.DoubleSide }));
-    this.techizat = [0, 1].map(t => new THREE.MeshStandardMaterial({ color: RENK[t].teci, roughness: 0.85 }));
-    this.kaskMalzeme = [0, 1].map(t => new THREE.MeshStandardMaterial({ color: RENK[t].kask, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide }));
+    this.malzeme = kumas(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }), [1, 0.16], INC);
+    this.yelekMalzeme = [0, 1].map(t => kumas(new THREE.MeshStandardMaterial({ color: RENK[t].yelek, roughness: 0.9, side: THREE.DoubleSide }), [0.45, 0.2], 1));
+    this.techizat = [0, 1].map(t => kumas(new THREE.MeshStandardMaterial({ color: RENK[t].teci, roughness: 0.85 }), [0.35, 0.2], 1));
+    this.kaskMalzeme = [0, 1].map(t => kumas(new THREE.MeshStandardMaterial({ color: RENK[t].kask, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide }), [0.3, 0.1], 1));
     this.seritMalzeme = [0, 1].map(t => new THREE.MeshStandardMaterial({ color: RENK[t].serit, roughness: 0.7 }));
     this.camMalzeme = new THREE.MeshStandardMaterial({ color: 0x08090b, roughness: 0.18, metalness: 0.3 });
     // Takım başına renkli gövde: köşe rengi, köşeyi en çok çeken kemiğe göre

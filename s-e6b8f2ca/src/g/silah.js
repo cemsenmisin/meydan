@@ -297,10 +297,13 @@ export class Silahlar {
   guncelle(el, dt, kamera, elKamera, cz) {
     const D = this.d, G = this.g, no = el && el.no >= 0 && !((el.durbun || 0) > 0.6) ? el.no : -1;
     D.zaman += dt; D.sonAtis += dt; D.bicakT += dt; D.bos += dt;
-    if (no !== this.no) { if (this.no >= 0) this.model[this.no].grup.visible = false; this.no = no; if (no >= 0) this.model[no].grup.visible = true; D.geri = D.geriV = D.kalk = D.kalkV = D.yan = D.don = 0; }
+    if (no !== this.no) {   // gizlenme (dürbün, ölüm) silah değişimi sayılmaz: dürbünlü atışın geri tepmesi dürbün kapanınca görünsün
+      if (this.no >= 0) this.model[this.no].grup.visible = false; this.no = no;
+      if (no >= 0) { this.model[no].grup.visible = true; if (no !== this.sonNo) D.geri = D.geriV = D.kalk = D.kalkV = D.yan = D.don = 0; this.sonNo = no; }
+    }
     this.kollar.kok.visible = no >= 0; this.alev.visible = false; this.isik.intensity = 0;
     for (const k of this.kovanlar) { if (k.t > 0.75) { k.ag.visible = false; continue; } k.t += dt; k.v.z -= 420 * dt; k.ag.position.addScaledVector(k.v, dt); k.ag.rotation.x += k.w.x * dt; k.ag.rotation.y += k.w.y * dt; k.ag.rotation.z += k.w.z * dt; }
-    if (no < 0) return;
+    if (no < 0) { D.alevT = 0; D.yaw = null; return; }   // gizliyken alev bekletilmez, bakış izlenmez (dönüşte silah sıçramasın)
     const md = this.model[no], tn = md.tanim, dr = tn.durus, cek = el.cek === undefined ? 1 : el.cek, dol = el.doldur || 0, tur = tn.tur;
     this.kollar.takimVer(el.takim ? 1 : 0);
     { const sh = this.kok.parent, km = this.kollar.malzeme; if (sh && sh.environment && km.envMap !== sh.environment) { km.envMap = sh.environment; km.envMapIntensity = 0.6 * (sh.environmentIntensity === undefined ? 1 : sh.environmentIntensity); if (sh.environmentRotation) km.envMapRotation.copy(sh.environmentRotation); km.needsUpdate = true; } }   // kollarda çevre ışığı kısılır (r187: envMapIntensity yalnız envMap verilmişse işler)

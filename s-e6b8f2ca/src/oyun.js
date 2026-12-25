@@ -3,7 +3,7 @@
 import CIZIM from './g/cizim.js';
 (async function () {
   'use strict';
-  const $ = id => document.getElementById(id), TEST = !!window.__meydanTest, TIK = SIM.TIK, DER = Math.PI / 180, SURUM = '0.6.0+61cfb3d1', KOK = window.MEYDAN_KOK || 'varlik/';
+  const $ = id => document.getElementById(id), TEST = !!window.__meydanTest, TIK = SIM.TIK, DER = Math.PI / 180, SURUM = '0.6.2+e6b8f2ca', KOK = window.MEYDAN_KOK || 'varlik/';
   const tuval = $('tuval'), perde = $('perde');
   const POLIGON = HARITA.poligon(), ARENA = { harman: HARITA.harman(), carsi: HARITA.carsi() }, A = Object.assign({}, SIM.AYAR);
   const ARENA_AD = { harman: 'Harman · açık nişan arenası', carsi: 'Çarşı · siperli, yakın dövüş' };
@@ -43,15 +43,20 @@ import CIZIM from './g/cizim.js';
   const kademeOran = i => Math.min(GRAFIK[KADEME[i][0]].enCokPiksel, window.devicePixelRatio || 1) * KADEME[i][1];
   const kademeUcuz = (j, i) => { const a = GRAFIK[KADEME[j][0]], b = GRAFIK[KADEME[i][0]], x = kademeOran(j), y = kademeOran(i); if (!!a.dogrudan !== !!b.dogrudan) return !!a.dogrudan; return x < y - 0.001 || (x <= y + 0.001 && a.golge < b.golge); };   // j, i'den ucuz mu?
   const kademeImza = i => { const g = GRAFIK[KADEME[i][0]]; return g.dogrudan + '|' + g.golge + '|' + (Math.min(g.enCokPiksel, window.devicePixelRatio || 1) * KADEME[i][1]).toFixed(3); };   // bu ekranda iki kademe aynı şeyi çiziyorsa ikincisi yeniden ölçülmez (ilk ölçüm kullanılır)
-  const oto = { sira: 0, T: 0, hedef: 0, olcum: [], boy: '', olcuyor: false, bekliyor: false, kotu: 0, say: 0, sure: 0, indi: 0, koruAra: 0, koruSonra: 0, pay: 0.9, bellek: {}, bellekImza: '', pOlcum: [], oturum: new Set() };
+  const oto = { sira: 0, T: 0, hedef: 0, olcum: [], boy: '', olcuyor: false, bekliyor: false, kotu: 0, say: 0, sure: 0, indi: 0, koruAra: 0, koruSonra: 0, pay: 0.9, onceMs: 0, onceSira: 0, onceSahne: '', bellek: {}, kalici: {}, bellekImza: '', pOlcum: [], oturum: new Set() };
   const kademe = () => (tercih.grafik === 'oto' ? KADEME[oto.sira] : [tercih.grafik, 1]);
   const grafikAd = () => { const [k, c] = kademe(); return (tercih.grafik === 'oto' ? 'Otomatik, şu an ' : '') + GRAFIK[k].ad + (c < 1 ? ' (çözünürlük %' + Math.round(c * 100) + ')' : ''); };
   // Otomatik kalite sahneye göredir: antrenman alanı (otuz iki kukla, geniş zemin) arenalardan belirgin pahalıdır; tek ölçümle seçilen kademe maçta boşuna düşük kalırdı.
   // Her sahnenin kademesi ayrı tutulur (oto.bellek), bu ekran + bu yapı için tarayıcıda saklanır. Bota karşı maçın başında o arenada gerçek ölçüm yapılır (oturumda bir kez);
   // arkadaşla maçta ölçülemez (odayı durdururdu): saklı değer, yoksa antrenman alanının ölçümünden kestirim kullanılır; yetmezse kaliteKoru indirir.
-  const otoImza = () => ekranImza() + '|' + SURUM + '|' + Math.round(oto.hedef * 10);
-  function otoSakla() { if (TEST) return; try { localStorage.setItem('meydan1oto', JSON.stringify({ imza: oto.bellekImza, k: oto.bellek })); } catch (e) { /* saklanamazsa oyun sürsün */ } }
-  function otoOku() { if (TEST) return; try { const h = JSON.parse(localStorage.getItem('meydan1oto') || 'null'); if (h && h.imza === oto.bellekImza && h.k) for (const ad in h.k) if (oto.bellek[ad] === undefined && h.k[ad] >= 0 && h.k[ad] < KADEME.length) oto.bellek[ad] = h.k[ad] | 0; } catch (e) { /* bozuk kayıt yok sayılır */ } }
+  // İmzadaki yenileme hızı 5 Hz'lik basamağa yuvarlanır: ölçülen kare aralığı 0,1-0,2 ms oynar (16,6 / 17,0 / 17,2); ince yuvarlama her ölçümde imzayı değiştirip
+  // öteki sahnelerin kademesini ve saklı değerleri siliyordu (0.6.1'de yayındaki denetimde görüldü).
+  const otoImza = () => ekranImza() + '|' + SURUM + '|' + (Math.round(1000 / oto.hedef / 5) * 5) + 'Hz';
+  function otoSakla() { if (TEST) return; try { localStorage.setItem('meydan1oto', JSON.stringify({ imza: oto.bellekImza, k: oto.kalici })); /* yalnız ölçülmüş değerler saklanır; oyun içi korumanın indirdiği kademe oturumla sınırlıdır */ } catch (e) { /* saklanamazsa oyun sürsün */ } }
+  function otoOku() { if (TEST) return; try { const h = JSON.parse(localStorage.getItem('meydan1oto') || 'null'); if (h && h.imza === oto.bellekImza && h.k) for (const ad in h.k) if (oto.bellek[ad] === undefined && h.k[ad] >= 0 && h.k[ad] < KADEME.length) oto.bellek[ad] = oto.kalici[ad] = h.k[ad] | 0; } catch (e) { /* bozuk kayıt yok sayılır */ } }
+  // Ölçüm yapılamadı (sekme gizli ya da arkadaşla maç başladı) ve henüz hiç ölçüm yok: 60 Hz hedefi ve Dengeli kademeyle başlanır ki oyun içi koruma çalışsın
+  // (yoksa bütün maç en ağır kademede, korumasız geçerdi). İlk gerçek ölçüm bunların yerini alır.
+  function otoGecici() { if (oto.hedef) return; oto.hedef = oto.T = 1000 / 60; oto.pay = 0.9; oto.sira = Math.max(0, KADEME.findIndex(q => q[0] === 'orta')); if (hazir) kaliteUygula(); }
   function otoSahne() {   // sahne değişti: o sahnenin kademesi
     if (tercih.grafik !== 'oto' || !oto.hedef || oto.olcuyor) return;
     const ad = harita.ad; let s = oto.bellek[ad];
@@ -60,7 +65,8 @@ import CIZIM from './g/cizim.js';
       if (ad !== POLIGON.ad && oto.bellek[POLIGON.ad] !== undefined) { s = oto.bellek[POLIGON.ad]; for (let i = 0; i < oto.pOlcum.length && i < s; i++) if (oto.pOlcum[i][2] / 1.1 <= oto.hedef * oto.pay) { s = i; break; } }
     }
     if (s !== oto.sira) { oto.sira = s; oto.kotu = 0; oto.say = 0; oto.sure = 0; kaliteUygula(); }
-    if (mod === 'duello' && !TEST && !oto.oturum.has(ad)) setTimeout(() => { if (mod === 'duello' && tercih.grafik === 'oto' && harita.ad === ad && !oto.oturum.has(ad)) kaliteOlc(); }, 80);
+    const olculur = () => mod === 'duello' || mod === 'poligon';   // arkadaşla maçta ölçülmez
+    if (olculur() && !TEST && !oto.oturum.has(ad)) setTimeout(() => { if (olculur() && tercih.grafik === 'oto' && harita.ad === ad && !oto.oturum.has(ad)) kaliteOlc(); }, 80);
   }
   const kaliteUygula = () => { const [k, c] = kademe(); CIZIM.ayarVer(GRAFIK[k], tercih.olcek * c); };
   const ekranBoyu = () => [Math.max(tuval.clientWidth, screen.width || 0), Math.max(tuval.clientHeight, screen.height || 0)];
@@ -80,14 +86,14 @@ import CIZIM from './g/cizim.js';
   }
   async function kaliteOlc() {
     if (!hazir || kayip || oto.olcuyor) return null;
-    if (document.hidden) { oto.bekliyor = true; return null; }   // sekme görünmüyorken yenileme ölçülemez; görününce yapılır
-    if (mod === 'cevrim' && ag.c) { oto.bekliyor = true; return null; }   // arkadaşla maç sürerken ölçülmez (ev sahibinde odayı bir iki saniye durdururdu); maçtan çıkınca yapılır
+    if (document.hidden) { oto.bekliyor = true; otoGecici(); return null; }   // sekme görünmüyorken yenileme ölçülemez; görününce yapılır
+    if (mod === 'cevrim' && ag.c) { oto.bekliyor = true; otoGecici(); return null; }   // arkadaşla maç sürerken ölçülmez (ev sahibinde odayı bir iki saniye durdururdu); maçtan çıkınca yapılır
     oto.olcuyor = true; oto.bekliyor = false;   // ölçüm sürerken döngü çizmez (yenileme aralığı temiz ölçülsün)
     try {
       const T = await yenilemeOlc(), hedef = Math.max(T, 1000 / 144);   // saniyede 144 kareden fazlası için kaliteden verilmez
-      if (document.hidden || (mod === 'cevrim' && ag.c)) { oto.bekliyor = true; return null; }   // beklerken sekme gizlendi ya da maç başladı: sonraya
+      if (document.hidden || (mod === 'cevrim' && ag.c)) { oto.bekliyor = true; otoGecici(); return null; }   // beklerken sekme gizlendi ya da maç başladı: sonraya
       const pay = hedef < 12 ? 0.85 : 0.9;   // pay: ölçüm ile gerçek döngü arasındaki fark ve oyun içi dalgalanma için. Hızlı ekranda (120 Hz) daha geniş: kaçan her kare fareyi "yüzdürür"
-      const [ew, eh] = ekranBoyu(); let sec = KADEME.length - 1;
+      const [ew, eh] = ekranBoyu(); let sec = -1;
       CIZIM.boyZorla(ew, eh); oto.olcum = []; const olculen = new Map();
       for (let i = 0; i < KADEME.length; i++) {
         const imza = kademeImza(i);
@@ -99,15 +105,18 @@ import CIZIM from './g/cizim.js';
         const ms = (performance.now() - t0) / n; olculen.set(imza, ms); oto.olcum.push([KADEME[i][0], KADEME[i][1], Math.round(ms * 10) / 10]);
         if (ms <= hedef * pay) { sec = i; break; }
       }
-      oto.sira = sec; oto.T = T; oto.hedef = hedef; oto.boy = ekranImza(); oto.kotu = 0; oto.say = 0; oto.sure = 0; oto.koruAra = 0; oto.koruSonra = 0; oto.pay = pay;
-      { const im = otoImza(); if (oto.bellekImza !== im) { oto.bellek = {}; oto.bellekImza = im; oto.pOlcum = []; oto.oturum.clear(); otoOku(); } }   // ekran, yapı ya da yenileme hızı değişti: eski kademeler geçersiz
-      oto.bellek[harita.ad] = sec; oto.oturum.add(harita.ad); if (harita.ad === POLIGON.ad) oto.pOlcum = oto.olcum.slice(); otoSakla();
+      // Hiçbir kademe hedefe sığmadıysa en düşüğe inilmez: yük çözünürlükten gelmiyordur (çok üçgen, çok kukla, zayıf işlemci). En ucuz ölçümün
+      // yüzde onu içinde kalan en iyi kademe seçilir; boşuna bulanık bir görüntüye razı olunmaz.
+      if (sec < 0) { const enAz = Math.min(...oto.olcum.map(q => q[2])); sec = Math.max(0, oto.olcum.findIndex(q => q[2] <= enAz * 1.1)); }
+      oto.onceMs = 0; oto.sira = sec; oto.T = T; oto.hedef = hedef; oto.boy = ekranImza(); oto.kotu = 0; oto.say = 0; oto.sure = 0; oto.koruAra = 0; oto.koruSonra = 0; oto.pay = pay;
+      { const im = otoImza(); if (oto.bellekImza !== im) { oto.bellek = {}; oto.kalici = {}; oto.bellekImza = im; oto.pOlcum = []; oto.oturum.clear(); otoOku(); } }   // ekran, yapı ya da yenileme hızı değişti: eski kademeler geçersiz
+      oto.bellek[harita.ad] = oto.kalici[harita.ad] = sec; oto.oturum.add(harita.ad); if (harita.ad === POLIGON.ad) oto.pOlcum = oto.olcum.slice(); otoSakla();
     } finally { oto.olcuyor = false; CIZIM.boyZorla(0, 0); if (hazir) kaliteUygula(); }
     return oto;
   }
   // Oyun sırasında kare hızı hedefin yüzde 88'inin altında kalırsa (art arda iki beş saniyelik dilim) çizimin yetişip yetişmediğine bakılır:
   // yetişmiyorsa otomatik kalite bir kademe iner; yetişiyorsa neden başkadır (güç tasarrufu kare hızını sınırlıyor, başka bir iş), kalite boşuna düşürülmez
-  // ve bir süre yeniden bakılmaz (1, 2, 4… en çok 10 dakika).
+  // ve bir süre yeniden bakılmaz (1, 2, 4… en çok 10 dakika). İnmek kareyi kısaltmıyorsa (yük çözünürlükten gelmiyorsa) iniş geri alınır.
   function kaliteKoru(dt) {
     if (performance.now() < oto.koruSonra) return;
     if (!(dt > 0) || dt > 0.25) { oto.say = 0; oto.sure = 0; return; }   // sekme değişimi ya da takılma: dilim baştan
@@ -117,10 +126,14 @@ import CIZIM from './g/cizim.js';
     if (++oto.kotu < 2) return;
     oto.kotu = 0;
     sahne(0); CIZIM.bitir(); const t0 = performance.now(); for (let j = 0; j < 3; j++) { sahne(0); CIZIM.bitir(); }   // üç karelik kısa ölçüm (bir anlık duraksama)
-    if ((performance.now() - t0) / 3 <= oto.hedef * 0.9) { oto.koruAra = Math.min(600000, (oto.koruAra || 30000) * 2); oto.koruSonra = performance.now() + oto.koruAra; return; }
+    const ms = (performance.now() - t0) / 3;
+    if (ms <= oto.hedef * 0.9) { oto.koruAra = Math.min(600000, (oto.koruAra || 30000) * 2); oto.koruSonra = performance.now() + oto.koruAra; return; }
     oto.koruAra = 0;
+    if (oto.onceMs > 0 && oto.onceSahne === harita.ad && ms > oto.onceMs * 0.93) {   // son iniş kareyi yüzde yedi bile kısaltmadı: yük çözünürlükten gelmiyor, iniş geri alınır ve on dakika bakılmaz
+      oto.sira = oto.onceSira; oto.bellek[harita.ad] = oto.sira; oto.onceMs = 0; oto.koruSonra = performance.now() + 600000; kaliteUygula(); return;
+    }
     let j = oto.sira + 1; while (j < KADEME.length && !kademeUcuz(j, oto.sira)) j++;   // gerçekten daha ucuz olan ilk kademe (piksel oranı 1 olan ekranda "orta × 0,84"ten "düşük × 1"e geçmek yükü artırırdı)
-    if (j < KADEME.length) { oto.sira = j; oto.indi++; oto.bellek[harita.ad] = j; otoSakla(); kaliteUygula(); }
+    if (j < KADEME.length) { oto.onceMs = ms; oto.onceSira = oto.sira; oto.onceSahne = harita.ad; oto.sira = j; oto.indi++; oto.bellek[harita.ad] = j; if (harita.ad === POLIGON.ad) oto.pOlcum = []; kaliteUygula(); }   // antrenmanda inildiyse eski ölçümden arena kestirimi yapılmaz
   }
   function sakla() { if (TEST) return; try { localStorage.setItem('meydan1', JSON.stringify(tercih)); } catch (e) { /* saklanamazsa oyun sürsün */ } }
   function tercihUygula() {
@@ -996,7 +1009,7 @@ import CIZIM from './g/cizim.js';
         const once = tercih.grafik; tercih.grafik = sel.value; sakla();
         if (tercih.grafik === 'oto' && !TEST) {
           if (!oto.hedef && once !== 'oto') oto.sira = Math.max(0, KADEME.findIndex(q => q[0] === once));   // hiç ölçülmediyse ve ölçüm ertelenirse (maç sürüyor) eski sabit kalite sürer
-          kaliteOlc().then(r => { if (!r) tercihUygula(); otoYaz(); }, otoYaz);
+          kaliteOlc().then(r => { if (!r) { otoSahne(); tercihUygula(); } otoYaz(); }, otoYaz);   // ölçülemediyse (arkadaşla maç) bu sahnenin saklı ya da kestirilen kademesi
         } else { tercihUygula(); otoYaz(); }
       });
       satir(g, 'Grafik kalitesi', sel); }
