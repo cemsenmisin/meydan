@@ -1,5 +1,5 @@
 // Meydan: haritalar. Poligon (antrenman alanı), Çarşı ve Harman (1v1 düello arenaları). Hepsi eksenlere paralel kutulardan oluşur.
-// kutular: katı (oyuncu ve mermi çarpar).  sus: yalnız görüntü (zemin çizgileri, nişan çerçevesi); çarpışmaya girmez.
+// kutular: katı (oyuncu ve mermi çarpar; del değeri olanlardan mermi geçer).  sus: yalnız görüntü (zemin çizgileri, nişan çerçevesi); çarpışmaya girmez.
 (function (kok, kur) {
   if (typeof module === 'object' && module.exports) module.exports = kur();
   else kok.HARITA = kur();
@@ -12,6 +12,11 @@
     turkuaz: [0.16, 0.68, 0.63], turuncu: [0.93, 0.52, 0.22], sari: [0.94, 0.77, 0.26], kirmizi: [0.86, 0.31, 0.28],
     yesil: [0.33, 0.70, 0.41], beyaz: [0.97, 0.96, 0.94], cizgi: [0.28, 0.33, 0.42]
   };
+
+  // Merminin geçebildiği kutular: çizimde ahşap, saman ya da sac görünenler (g/dunya.js, yiginKur ile aynı ayrım). del: içeride gidilen her birimin
+  // kaç birim tahtaya denk olduğu. Taş, sıva ve zemin mermiyi durdurur (del yok).
+  const DEL = { sandik: 1, saman: 0.8, fici: 1.2 }, SERT = [R.duvar, R.bolme, R.koyu, R.gri];
+  function gecirgen(K) { for (const k of K) { if (k.b[2] <= 0.001) continue; const d = k.g ? DEL[k.g] : SERT.indexOf(k.renk) >= 0 ? 0 : 1; if (d) k.del = d; } return K; }
 
   function poligon() {
     const K = [], sus = [];
@@ -62,7 +67,7 @@
     kutu(952, -248, 0, 968, 248, 16, R.bolme); kutu(968, -248, 0, 984, 248, 32, R.gri); kutu(984, -248, 0, 1280, 248, 48, R.bolme);   // doğu sekisi
 
     return {
-      ad: 'Poligon', kutular: K, sus, sis: [0.74, 0.83, 0.91],
+      ad: 'Poligon', kutular: gecirgen(K), bombaSinir: [-1280, -896, 1280, 896], sus, sis: [0.74, 0.83, 0.91],
       dogus: { p: [-1100, 0, 0.03125], yaw: 0 },
       // kuklalar: sabit durur, gezen iki nokta arasında yürür, cikan siperin arkasından çıkıp geri girer
       kuklalar: [
@@ -107,7 +112,7 @@
     iz(-4, -576, 4, -72, R.cizgi); iz(-4, 72, 4, 576, R.cizgi);       // orta çizgi
 
     return {
-      ad: 'Çarşı', kutular: K, sus, sis: [0.76, 0.82, 0.88],
+      ad: 'Çarşı', kutular: gecirgen(K), sus, sis: [0.76, 0.82, 0.88],
       sinir: [-896, -576, 896, 576],
       // doğuşta bakış, önündeki siper duvarına değil duvarın ucundaki açıklığa dönüktür
       dogus: [{ p: [-776, -96, 0.03125], yaw: 40 }, { p: [776, 96, 0.03125], yaw: 220 }],
@@ -148,7 +153,7 @@
     iz(-4, -512, 4, -48, R.cizgi); iz(-4, 48, 4, 512, R.cizgi);       // orta çizgi
 
     return {
-      ad: 'Harman', kutular: K, sus, sis: [0.80, 0.84, 0.88],
+      ad: 'Harman', kutular: gecirgen(K), sus, sis: [0.80, 0.84, 0.88],
       sinir: [-768, -512, 768, 512],
       // doğuşta bakış, üs duvarının kuzey ucundaki açıklığa dönüktür
       dogus: [{ p: [-640, 0, 0.03125], yaw: 55 }, { p: [640, 0, 0.03125], yaw: 235 }],

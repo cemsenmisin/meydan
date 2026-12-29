@@ -12,6 +12,7 @@
   const DER = Math.PI / 180;
 
   let ac = null, ana = null, gurultu = null, duzey = 0.6;
+  let kulakF = null, kulakG = null, cinD = null;   // patlamadan sonra çevre boğuk ve kısık duyulur: ana kazanç ile sınırlayıcı arasındaki süzgeç ve kazanç
   let cikis = null, cikisYuva = null; // sentez sesinin bağlanacağı düğüm ve ait olduğu yuva
 
   // ---------- yuvalar: her ses bir yuva kullanır; kazanç ve süzgeç düğümleri baştan oluşturulur, tekrar kullanılır ----------
@@ -35,7 +36,7 @@
     if (!y.dolu || y.susuyor) return;
     const t = ac.currentTime;
     y.susuyor = true;
-    y.g.gain.cancelScheduledValues(t); y.g.gain.setValueAtTime(y.g.gain.value, t); y.g.gain.linearRampToValueAtTime(0, t + SONUK);
+    y.g.gain.cancelScheduledValues(t); y.g.gain.setValueAtTime(Math.min(y.guc, y.g.gain.value), t); y.g.gain.linearRampToValueAtTime(0, t + SONUK);
     if (y.k1) y.k1.stop(t + SONUK);
     if (y.k2) y.k2.stop(t + SONUK);
   }
@@ -81,7 +82,8 @@
     ana = ac.createGain(); ana.gain.value = duzey;
     const sinir = ac.createDynamicsCompressor();   // üst üste binen sesler kırpılmasın
     sinir.threshold.value = -10; sinir.knee.value = 8; sinir.ratio.value = 12; sinir.attack.value = 0.002; sinir.release.value = 0.09;
-    ana.connect(sinir); sinir.connect(ac.destination);
+    kulakF = ac.createBiquadFilter(); kulakF.type = 'lowpass'; kulakF.Q.value = 0.5; kulakF.frequency.value = ac.sampleRate / 2; kulakG = ac.createGain(); cinD = ac.createGain(); cinD.gain.value = duzey; cinD.connect(sinir);   // cinD: çınlama boğma süzgecinden geçmez, ses ayarına uyar
+    ana.connect(kulakF); kulakF.connect(kulakG); kulakG.connect(sinir); sinir.connect(ac.destination);
     gurultu = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = gurultu.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -93,7 +95,7 @@
     ortamUygula();
   }
   function devam() { const s = ac.resume(); if (s && s.catch) s.catch(() => {}); }
-  function ses(v) { duzey = v; if (ana) ana.gain.value = v; }
+  function ses(v) { duzey = v; if (ana) { ana.gain.value = v; cinD.gain.value = v; } }
   function hazir() { return ac !== null && ac.state === 'running'; }
 
   // ---------- kayıtlı seslerin yüklenmesi ----------
@@ -217,7 +219,7 @@
   // Doldurma sesinin ikinci yarısı 1.1 sn sonra gelir; silah değişirse iptal edilir. [0] biz, [1] rakip.
   const dolum = [null, null], dolumNo = [0, 0];
   function cal(y, ad, arg, uzaklik, kim) {
-    if ((ad === 'inis' || ad === 'aci') && !(arg >= 0)) arg = 0;   // hız/hasar verilmediyse en hafifi
+    if ((ad === 'inis' || ad === 'aci' || ad === 'sek') && !(arg >= 0)) arg = 0;   // hız/hasar verilmediyse en hafifi
     try {
       if (!kayitli(y, ad, arg, uzaklik) && S[ad]) { cikis = y.g; cikisYuva = y; S[ad](arg); }
     } finally {
@@ -258,7 +260,7 @@
   }
 
   // Liste yüklenmeden önceki değerler: ad -> [ref, erim]
-  const MENZIL = { ates: [300, 6000], adim: [120, 1100], zipla: [110, 700], inis: [130, 1000], duvar: [150, 1400], vurus: [150, 1200], bicak: [110, 700], doldur: [100, 700], doldu: [100, 700], silah: [90, 500], bos: [90, 500] };
+  const MENZIL = { ates: [300, 6000], adim: [120, 1100], zipla: [110, 700], inis: [130, 1000], duvar: [150, 1400], vurus: [150, 1200], bicak: [110, 700], doldur: [100, 700], doldu: [100, 700], silah: [90, 500], bos: [90, 500], pim: [80, 450], firlat: [110, 700], sek: [170, 1300], patla: [260, 7000] };
   const MENZIL_YOK = [150, 1200];
   // liste.json adlarının kaydı yüklenmediyse çalacak sentez sesi: ad -> [eski ad, arg]
   const ESKI = {
@@ -284,12 +286,12 @@
   }
 
   // Dünyadaki ses. ad: eski ad (ates, adim, duvar, ...) ya da liste.json adı; yer: [x, y, z].
-  // secenek: silah (0..5), kafa, tur (bıçak), hiz (iniş), yuzey ('tas' | 'ahsap' | 'metal'), engelli (arada duvar var), guc (kazanç çarpanı)
+  // secenek: silah (0..5), kafa, tur (bıçak; patlamada 'parca' | 'isik' | 'duman'), hiz (iniş, bomba sekmesi), yuzey ('tas' | 'ahsap' | 'metal'), engelli (arada duvar var), guc (kazanç çarpanı)
   function yerde(ad, yer, secenek) {
     if (!hazir() || !yer) return;
     try {
       let arg;
-      if (secenek) arg = ad === 'ates' ? secenek.silah : ad === 'vurus' ? secenek.kafa : ad === 'bicak' ? secenek.tur : ad === 'inis' ? secenek.hiz : ad === 'adim' || ad === 'duvar' ? secenek.yuzey : undefined;
+      if (secenek) arg = ad === 'ates' ? secenek.silah : ad === 'vurus' ? secenek.kafa : ad === 'bicak' || ad === 'patla' ? secenek.tur : ad === 'inis' || ad === 'sek' ? secenek.hiz : ad === 'adim' || ad === 'duvar' ? secenek.yuzey : undefined;
       if (ad.startsWith('ates')) {   // 'ates', 'ates_3', 'ates_3_yakin' aynı yoldan geçer
         const s = secenek ? secenek.silah : undefined;
         arg = s !== undefined ? s : ad.length > 5 ? +ad[5] : 0; ad = 'ates';
@@ -297,10 +299,10 @@
       if (ad === 'silah' || ad === 'silah_cek') dolumIptal(1);
       const d = Math.hypot(yer[0] - D.x, yer[1] - D.y, yer[2] - D.z), k = kayit[temsil(ad, arg)], m = MENZIL[ad] || MENZIL_YOK;
       const engelli = !!(secenek && secenek.engelli), carpan = secenek && secenek.guc !== undefined ? secenek.guc : 1;
-      const guc = azalma(d, k ? k.ref : m[0], k ? k.erim : m[1]) * carpan * (ad === 'ates' ? RAKIP_ATES : 1) * (engelli ? 0.55 : 1);
+      const guc = azalma(d, k ? k.ref : m[0], k ? k.erim : m[1]) * carpan * (ad === 'ates' ? RAKIP_ATES : 1) * (engelli ? (ad === 'patla' ? 0.75 : 0.55) : 1);
       if (!(guc > 0.004)) return;
       let kesim = Math.max(900, 18000 * Math.exp(-d / 1200));   // hava tizleri yutar
-      if (engelli) kesim = Math.min(900, kesim);
+      if (engelli) kesim = Math.min(ad === 'patla' ? 1500 : 900, kesim);
       const p = d >= 1 && ac.createPanner ? konumDugumu(yer[0], yer[1], yer[2]) : null;   // dinleyicinin tam üstünde yön yoktur
       cal(yuvaAl(guc, kesim, p), ad, arg, d, 1);
     } catch (e) { /* ses çalınamadıysa oyun sürsün */ }
@@ -327,12 +329,12 @@
       if (ortamIstek && !ortamK && ortamVeri) {
         const k = ac.createBufferSource(), g = ac.createGain();
         k.buffer = ortamVeri; k.loop = true; k.loopStart = 0; k.loopEnd = Math.min(ortamSure || ortamVeri.duration, ortamVeri.duration);
-        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(ortamKazanc, t + 3);
+        g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(ortamKazanc, t + 3);
         k.connect(g); g.connect(ana);
         k.onended = () => { k.disconnect(); g.disconnect(); };
         k.start(t); ortamK = k; ortamG = g;
       } else if (!ortamIstek && ortamK) {
-        ortamG.gain.cancelScheduledValues(t); ortamG.gain.setValueAtTime(ortamG.gain.value, t); ortamG.gain.linearRampToValueAtTime(0, t + 2);
+        ortamG.gain.cancelScheduledValues(t); ortamG.gain.setValueAtTime(Math.min(ortamKazanc, ortamG.gain.value), t); ortamG.gain.linearRampToValueAtTime(0, t + 2);
         ortamK.stop(t + 2.05); ortamK = ortamG = null;
       }
     } catch (e) { /* ortam sesi olmadan da oynanır */ }
@@ -341,10 +343,10 @@
   // ---------- sentez (kayıt yüklenmediyse) ----------
   // gürültü parçası: süzgeçten geçirilmiş, kısa zarf
   function hisirti(t, sure, tip, f0, f1, q, guc, hiz) {
-    const k = ac.createBufferSource(); k.buffer = gurultu; k.playbackRate.value = hiz || 1;
+    const k = ac.createBufferSource(); k.buffer = gurultu; k.playbackRate.value = hiz || 1; if (sure > 0.4) k.loop = true;   // gürültü bir saniyeliktir: uzun kuyrukta başa sarar
     const s = ac.createBiquadFilter(); s.type = tip; s.Q.value = q; s.frequency.setValueAtTime(f0, t); s.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + sure);
     const g = ac.createGain(); g.gain.setValueAtTime(guc, t); g.gain.exponentialRampToValueAtTime(0.0008, t + sure);
-    k.connect(s); s.connect(g); g.connect(cikis); sahiplen(k, g, s, cikisYuva); k.start(t, Math.random() * 0.5, sure + 0.02);
+    k.connect(s); s.connect(g); g.connect(cikis); sahiplen(k, g, s, cikisYuva); k.start(t, Math.random() * 0.5, sure + 0.02); if (k.loop) k.stop(t + sure + 0.03);   // başa saran ses kendiliğinden bitmez
   }
   // dalga parçası: frekansı kayan kısa ton
   function ton(t, sure, tip, f0, f1, guc) {
@@ -383,13 +385,58 @@
     doldur() { const t = ac.currentTime; hisirti(t, 0.04, 'bandpass', 1800, 900, 2, 0.3, 1); hisirti(t + 0.28, 0.05, 'bandpass', 1200, 700, 2, 0.28, 0.9); },
     doldu() { const t = ac.currentTime; hisirti(t, 0.035, 'bandpass', 2400, 1500, 2.5, 0.35, 1); hisirti(t + 0.09, 0.03, 'bandpass', 3200, 2200, 3, 0.3, 1); },
     silah() { const t = ac.currentTime; hisirti(t, 0.09, 'bandpass', 900, 2200, 1.2, 0.16, 1); },
+    incele() { const t = ac.currentTime; hisirti(t, 0.15, 'bandpass', 600, 1500, 0.8, 0.07, 1); hisirti(t + 0.11, 0.05, 'bandpass', 2000, 1300, 2, 0.05, 1); },   // silah elde çevrilirken kumaş hışırtısı ve hafif tıkırtı (kısık)
     bitti() { const t = ac.currentTime; ton(t, 0.16, 'triangle', 660, 660, 0.25); ton(t + 0.17, 0.3, 'triangle', 880, 880, 0.25); },
     aci(g) { const t = ac.currentTime, k = 0.5 + 0.5 * Math.min(1, g / 60); ton(t, 0.12, 'sine', 150, 60, 0.5 * k); hisirti(t, 0.07, 'lowpass', 700, 200, 0.7, 0.4 * k, 0.8); ton(t + 0.02, 0.25, 'sine', 2600, 2400, 0.05 * k); },   // mermi yedin
+    pim() { const t = ac.currentTime; hisirti(t, 0.03, 'bandpass', 3600, 2600, 3, 0.26, 1); ton(t + 0.01, 0.05, 'triangle', 4300, 3900, 0.07); hisirti(t + 0.13, 0.025, 'bandpass', 5200, 4200, 4, 0.2, 1); ton(t + 0.13, 0.11, 'sine', 5400, 5250, 0.05); },   // halka çekilir, pim çıkar
+    firlat() { const t = ac.currentTime; hisirti(t, 0.2, 'bandpass', 420, 1700, 0.9, 0.26, 0.9); hisirti(t + 0.03, 0.03, 'bandpass', 3000, 2200, 3, 0.12, 1); },
+    sek(hiz) {   // metal gövdenin sekmesi: çarpma hızıyla güçlenir
+      const t = ac.currentTime, k = 0.25 + 0.75 * Math.min(1, hiz / 420), r = 0.92 + Math.random() * 0.16;
+      hisirti(t, 0.02, 'bandpass', 3200 * r, 1800, 1.5, 0.4 * k, 1); ton(t, 0.09, 'triangle', 1850 * r, 1780 * r, 0.16 * k); ton(t, 0.06, 'sine', 3120 * r, 3050 * r, 0.09 * k); ton(t, 0.05, 'sine', 260, 120, 0.3 * k);
+    },
+    patla(tur) {
+      const t = ac.currentTime, r = 0.95 + Math.random() * 0.1;
+      if (tur === 'duman') { hisirti(t, 0.12, 'bandpass', 1100, 320, 0.8, 0.5, 0.9); ton(t, 0.1, 'sine', 170, 70, 0.4); hisirti(t + 0.05, 2.6, 'bandpass', 5200, 3000, 0.6, 0.3, 1); hisirti(t + 0.05, 1.4, 'highpass', 2600, 1800, 0.5, 0.1, 0.8); }   // tapa atar, gaz tıslar
+      else if (tur === 'isik') { hisirti(t, 0.03, 'highpass', 5200, 3000, 0.5, 1, 1); hisirti(t, 0.26, 'bandpass', 2700 * r, 330, 0.6, 1.25, r); ton(t, 0.24, 'sine', 150 * r, 44, 0.9); hisirti(t + 0.09, 0.6, 'lowpass', 1300, 220, 0.4, 0.3, 0.7); }   // kısa, çok sert çatırtı
+      else { hisirti(t, 0.025, 'highpass', 4200, 2400, 0.5, 0.8, 1); hisirti(t, 0.85, 'lowpass', 2300 * r, 85, 0.5, 1.5, 0.75 * r); ton(t, 0.6, 'sine', 92 * r, 26, 1.3); hisirti(t + 0.11, 0.7, 'lowpass', 900, 130, 0.4, 0.5, 0.6); hisirti(t + 0.24, 1.5, 'bandpass', 520, 170, 0.5, 0.22, 0.7); for (let i = 0; i < 5; i++) hisirti(t + 0.35 + Math.random() * 0.8, 0.03, 'bandpass', 2200 + Math.random() * 2200, 1400, 2, 0.07, 1); }   // gövdeli patlama, duvarlardan dönüş, düşen parçalar
+    },
     durbun() { const t = ac.currentTime; hisirti(t, 0.03, 'bandpass', 2600, 1800, 3, 0.2, 1); },
     say() { const t = ac.currentTime; ton(t, 0.07, 'triangle', 520, 520, 0.16); },                                                        // tur başı geri sayımı
     basla() { const t = ac.currentTime; ton(t, 0.22, 'triangle', 880, 880, 0.24); },
     tur(kazandi) { const t = ac.currentTime; if (kazandi) { ton(t, 0.14, 'triangle', 660, 660, 0.22); ton(t + 0.14, 0.26, 'triangle', 990, 990, 0.22); } else { ton(t, 0.16, 'triangle', 440, 440, 0.2); ton(t + 0.16, 0.3, 'triangle', 330, 330, 0.2); } }
   };
+
+  // Kulak çınlaması: yakındaki patlamadan sonra ince bir ses; o sürede çevre boğuk ve kısıktır, sonuna doğru açılır. sn: süre.
+  // Çınlama atış seslerinin epey altında tutulur (ölçüldü: en gür 0,4 saniyesi kendi tüfeğinden 9 dB kısık): saf tiz ses kulaklıkta çabuk rahatsız eder.
+  const CIN = 0.021;
+  let cinSon = 0, cinZ = null;   // sürmekte olan çınlamanın biteceği an ve ses düğümü
+  function cinla(sn) {
+    if (!hazir() || !(sn > 0.15)) return;
+    try {
+      const t = ac.currentTime, k = Math.min(1, sn / 3), b = t + sn, ust = ac.sampleRate / 2, f = kulakF.frequency, g = kulakG.gain;
+      if (b <= cinSon) return;   // daha uzunu sürüyor: kısa olan onu erken bitirmesin
+      cinSondur(0.06); cinSon = b;
+      f.cancelScheduledValues(t); f.setValueAtTime(420 + 3200 * (1 - k), t); f.setValueAtTime(420 + 3200 * (1 - k), t + sn * 0.3); f.exponentialRampToValueAtTime(ust, b);
+      g.cancelScheduledValues(t); g.setValueAtTime(1 - 0.6 * k, t); g.setValueAtTime(1 - 0.6 * k, t + sn * 0.3); g.linearRampToValueAtTime(1, b);
+      const z = ac.createGain(); z.gain.value = 0.0001;   // başlangıç değeri 1'dir: aynı karede susturulursa oradan kısılmasın (kulağı acıtan bir öttürme olurdu)
+      z.gain.setValueAtTime(0.0001, t); z.gain.linearRampToValueAtTime(CIN * (0.35 + 0.65 * k), t + 0.05); z.gain.exponentialRampToValueAtTime(CIN * 0.004, b); z.connect(cinD); cinZ = { z, o: [] };
+      for (const h of [3140, 3162]) { const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = h; o.connect(z); o.start(t); o.stop(b + 0.05); cinZ.o.push(o); o.onended = () => { o.disconnect(); if (h === 3162) z.disconnect(); }; }
+    } catch (e) { /* çınlama olmadan da oynanır */ }
+  }
+  function cinSondur(sn) {   // çalan çınlama sesini kısa kısılmayla bitirir
+    if (!cinZ) return;
+    const t = ac.currentTime, z = cinZ; cinZ = null; if (t >= cinSon) return;
+    z.z.gain.cancelScheduledValues(t); z.z.gain.setValueAtTime(Math.min(CIN, z.z.gain.value), t); z.z.gain.linearRampToValueAtTime(0, t + sn);
+    for (const o of z.o) o.stop(t + sn + 0.01);
+  }
+  // Çınlama ve boğukluk hemen biter: ölünce, tur başında, kip değişince.
+  function cinDur() {
+    if (!ac || !cinSon) return;
+    try {
+      const t = ac.currentTime, f = kulakF.frequency, g = kulakG.gain; if (t < cinSon) { cinSondur(0.12); f.cancelScheduledValues(t); f.setValueAtTime(Math.max(200, f.value), t); f.exponentialRampToValueAtTime(ac.sampleRate / 2, t + 0.15); g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(1, t + 0.15); }
+      cinSon = 0;
+    } catch (e) { /* ses olmadan da oynanır */ }
+  }
 
   // Kendi seslerimiz: konumsuz, tam güçte.
   const disa = {};
@@ -399,5 +446,5 @@
       try { if (ad === 'silah') dolumIptal(0); cal(yuvaAl(1, 0, null), ad, arg, 0, 0); } catch (e) { /* ses çalınamadıysa oyun sürsün */ }
     };
   }
-  window.SES = Object.assign(disa, { baslat, ses, uzak, yukle, dinleyici, yerde, ortam });
+  window.SES = Object.assign(disa, { baslat, ses, uzak, yukle, dinleyici, yerde, ortam, cinla, cinDur });
 })();

@@ -1,9 +1,9 @@
 // Meydan: maç mantığı (1v1). Turlar, skor, doğuş yerleri, silah düzeni. Saf mantıktır: tarayıcıya dokunmaz, Node'da da çalışır.
 // Aynı komutlarla hep aynı sonucu verir; ağ oyununda iki taraf ve sunucu aynı maçı yürütebilir.
 (function (kok, kur) {
-  if (typeof module === 'object' && module.exports) module.exports = kur(require('./sim.js'));
-  else kok.MAC = kur(kok.SIM);
-})(typeof self !== 'undefined' ? self : this, function (SIM) {
+  if (typeof module === 'object' && module.exports) module.exports = kur(require('./sim.js'), require('./bomba.js'));
+  else kok.MAC = kur(kok.SIM, kok.BOMBA);
+})(typeof self !== 'undefined' ? self : this, function (SIM, BOMBA) {
   'use strict';
 
   // Silah düzenleri: tur başında verilen silah sınıfları (ilki elde başlar). Her sınıftan hangi silahın verileceği oyuncunun seçimidir.
@@ -19,7 +19,8 @@
   const SINIF = {};
   SIM.SILAHLAR.forEach((w, i) => { (SINIF[w.sinif] = SINIF[w.sinif] || []).push(i); });
   // secim: iki oyuncunun silah seçimi, { tufek: no, tabanca: no }; 'rastgele' = her tur rastgele; verilmezse sınıfın ilk silahı.
-  const VARSAYILAN = { hedef: 9, duzen: 'tufek', donSure: 3, turSure: 75, araSure: 3.5, tohum: 1, secim: null };
+  // bomba: herkes her tur birer ışık, sis ve el bombası alır (silah listesinin sonunda, dördüncü yuva).
+  const VARSAYILAN = { hedef: 9, duzen: 'tufek', donSure: 3, turSure: 75, araSure: 3.5, tohum: 1, secim: null, bomba: true };
   const UZAK = -99999;
 
   function karistir(x) { x = Math.imul(x ^ (x >>> 16), 0x85EBCA6B); x = Math.imul(x ^ (x >>> 13), 0xC2B2AE35); return (x ^ (x >>> 16)) >>> 0; }
@@ -42,10 +43,11 @@
     const sc = m.sc;
     m.duzen = sc.duzen === 'karisik' ? SIRA[karistir(sc.tohum * 31 + m.tur * 7 + 5) % SIRA.length] : sc.duzen;
     const siniflar = DUZEN[m.duzen].silah;
+    BOMBA.temizle(m.W);
     for (let i = 0; i < 2; i++) {
       const g = m.harita.dogus[(i + m.tur) % 2];   // her tur taraf değişir
       Object.assign(m.o[i], SIM.oyuncu(g.p[0], g.p[1], g.p[2], g.yaw));
-      const silahlar = siniflar.map((ad, n) => silahSec(m, i, ad, n));
+      const silahlar = siniflar.map((ad, n) => silahSec(m, i, ad, n)); if (sc.bomba) silahlar.push(...SINIF.bomba);
       m.o[i].elde = silahlar; m.o[i].silah = silahlar[0];
       m.o[i].tohum = karistir(sc.tohum * 7919 + m.tur * 104729 + i * 15485863 + 1) | 1;
       m.verilen[i] = 0; m.isabet[i] = 0;
@@ -56,7 +58,7 @@
     if (E) E.push({ t: 'tur', kim: -1, n: m.tur + 1, duzen: m.duzen });
   }
 
-  // harita: { kutular, dogus: [iki doğuş] }.  A: hareket ayarları.  secenek: { hedef (kazanmak için tur; 0 = sınırsız), duzen, donSure, turSure, araSure, tohum }
+  // harita: { kutular, dogus: [iki doğuş] }.  A: hareket ayarları.  secenek: { hedef (kazanmak için tur; 0 = sınırsız), duzen, donSure, turSure, araSure, tohum, bomba }
   function yeni(harita, A, secenek) {
     const sc = Object.assign({}, VARSAYILAN, secenek || {});
     if (!DUZEN[sc.duzen]) sc.duzen = 'tufek';
@@ -69,6 +71,7 @@
       DH: [{ kutular: K.concat([kutu[1]]), hedefler: [] }, { kutular: K.concat([kutu[0]]), hedefler: [] }],   // hareket dünyası: rakibin gövdesi engeldir
       DA: [{ kutular: K, hedefler: [] }, { kutular: K, hedefler: [] }],                                      // atış dünyası: rakip hedeftir
       e: [[], []], kb: [SIM.komut(), SIM.komut()],
+      W: BOMBA.dunya(), KB: BOMBA.duvarlar(harita), sek: null,   // uçan bombalar ve sis; uçuşta çarpılan kutular; sek(c, hız): sekme sesi için kanca
       geri: null, ileri: null                                 // ağ oyununda gecikme telafisi kancaları (bkz. adim)
     };
     // Kaldığı yerden başlatma (ağ oyununda bağlantı kopunca): skor ve tur sayısı verilebilir. Bitmiş bir skor kabul edilmez.
@@ -87,6 +90,22 @@
     return hedefK;
   }
 
+  // Tur başı bekleyişinin komutu. Elde bıçak ya da bomba varsa sağ tık da kapanır (dürbün için açık kalır). Ağ istemcisi de tahminde bunu kullanır.
+  function donKomut(hedefK, k, silah) { const s = SIM.SILAHLAR[silah]; kisitla(hedefK, k, false); if (s.yakin || s.atma) hedefK.durbun = false; return hedefK; }
+
+  // Uçan bombalar bir tik ilerler; patlayan, oyuncuları etkiler. Olay: { t: 'patla', silah, p, hasar: [2], kor: [2], olu: [2], no, kim: atan }.
+  function bombaAdim(m, dt, E) {
+    if (!m.W.cisim.length && !m.W.duman.length) return;
+    const isle = m.evre === 'oyna', o = m.o;
+    BOMBA.adim(m.W, m.KB, dt, (ne, c, hiz) => {
+      if (ne === 'sek') { if (m.sek) m.sek(c, hiz); return; }
+      const r = BOMBA.patlat(m.W, c, o, m.A, m.DA[0].kutular, isle), rak = 1 - c.kim;
+      m.verilen[c.kim] += r.hasar[rak]; m.ist[c.kim].hasar += r.hasar[rak];   // kendine verdiği hasar sayılmaz
+      if (r.hasar[rak] > 0) m.isabet[c.kim]++; if (r.olu[rak]) m.ist[c.kim].oldurme++;
+      if (E) E.push({ t: 'patla', silah: c.silah, p: r.p, hasar: r.hasar, kor: r.kor, olu: r.olu, no: c.no, kim: c.kim });
+    }, false);
+  }
+
   function turBitir(m, kazanan, neden, E) {
     m.evre = 'ara'; m.sure = m.sc.araSure; m.turKazanan = kazanan; m.neden = neden;
     if (kazanan >= 0) m.skor[kazanan]++;
@@ -99,8 +118,7 @@
     if (m.evre === 'bitti') return;
     m.tik++;
     const don = m.evre === 'don';
-    const k0 = don ? kisitla(m.kb[0], k[0], false) : k[0], k1 = don ? kisitla(m.kb[1], k[1], false) : k[1], kk = [k0, k1];
-    if (don) for (let i = 0; i < 2; i++) if (SIM.SILAHLAR[m.o[i].silah].yakin) kk[i].durbun = false;   // bekleyişte bıçak da savrulmaz (sağ tık dürbün için açık kalır)
+    const k0 = don ? donKomut(m.kb[0], k[0], m.o[0].silah) : k[0], k1 = don ? donKomut(m.kb[1], k[1], m.o[1].silah) : k[1], kk = [k0, k1];
     // Sıra her tikte değişir: önce hareket eden ya da ateş eden tarafın küçük üstünlüğü kimsede kalmaz.
     const ilk = m.tik & 1, son = 1 - ilk, o = m.o;
     m.e[0].length = 0; m.e[1].length = 0;
@@ -129,9 +147,11 @@
         const e = L[j]; e.kim = i;
         if (e.t === 'ates' && sayilir) { S.atis++; if (e.hedef >= 0) { S.isabet++; m.isabet[i]++; if (e.bolge === 'kafa') S.kafa++; if (e.oldu) S.oldurme++; } }
         else if (e.t === 'bicak' && sayilir && e.hedef >= 0) { m.isabet[i]++; if (e.oldu) S.oldurme++; }   // bıçak isabet oranına girmez (mermi değil), turun isabet sayısına girer
+        else if (e.t === 'firlat') BOMBA.ekle(m.W, e);
         if (E) E.push(e);
       }
     }
+    bombaAdim(m, dt, E);
     if (m.evre === 'don') {
       m.sure -= dt;
       if (m.sure <= 0) { m.evre = 'oyna'; m.sure = m.sc.turSure; if (E) E.push({ t: 'basla', kim: -1 }); }
@@ -152,5 +172,5 @@
     }
   }
 
-  return { DUZEN, SIRA, SINIF, VARSAYILAN, yeni, adim, kisitla };
+  return { DUZEN, SIRA, SINIF, VARSAYILAN, yeni, adim, kisitla, donKomut };
 });

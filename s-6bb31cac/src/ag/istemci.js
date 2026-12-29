@@ -14,14 +14,15 @@
 //   c.gorT          rakiplerin gösterildiği an (sunucu tiki, kesirli). Veri gelmezse son görüntüden en çok ENCOK_ILERI tik öteye gider ve orada durur;
 //                   ev sahibi duraklayıp geri dönerse az geriye oturabilir
 //   c.mac           aynalanmış maç: evre, sure, skor, tur, duzen, kazanan, turKazanan, neden, verilen, isabet, ist, o (o[ben] = c.ben, ötekiler son gelen durum)
+//   c.mac.W         uçan bombalar ve sis (bkz. bomba.js): kendi attığımız hemen, rakibinki haberi gelince uçar; patlayış her zaman sunucudan gelir. c.mac.sek: sekme kancası
 //   c.olaylar()     birikmiş olaylar. Her olayda: tahmin (true = bu istemcinin tahmini, false = sunucudan kesin) ve kesinlerde onceden
 //                   (true = aynı olay daha önce tahmin olarak verildi; ses/iz ikinci kez çalınmamalı). Kesin olaylar tam bir kez ve sırayla gelir.
 //   Komut yollanmayan sürede (gizli sekme) gelen görüntüler 100 ms'de bir onaylanır: son komut paketi yinelenir, oda komutu yeniden işlemez.
 //   c.durum         { ping, jitter, kayip, derinlik, hedef, hiz, ara, bekleyen, duzeltmeSayi, enBuyukDuzeltme, bozuk, sonGelen }  ms: ping, jitter, ara, sonGelen; tik: derinlik, hedef
 (function (kok, kur) {
-  if (typeof module === 'object' && module.exports) module.exports = kur(require('../sim.js'), require('../mac.js'), require('./kodla.js'));
-  else kok.ISTEMCI = kur(kok.SIM, kok.MAC, kok.KODLA);
-})(typeof self !== 'undefined' ? self : this, function (SIM, MAC, KODLA) {
+  if (typeof module === 'object' && module.exports) module.exports = kur(require('../sim.js'), require('../mac.js'), require('./kodla.js'), require('../bomba.js'));
+  else kok.ISTEMCI = kur(kok.SIM, kok.MAC, kok.KODLA, kok.BOMBA);
+})(typeof self !== 'undefined' ? self : this, function (SIM, MAC, KODLA, BOMBA) {
   'use strict';
 
   const TIK = SIM.TIK, TIK_MS = TIK * 1000, HN = 256, RN = 128, UZAK = -99999;
@@ -39,7 +40,7 @@
     m.DA[ben].hedefler = [];   // tahmin edilen atış kimseye hasar vermez; vuruşa sunucu karar verir
     const c = {
       hazir: false, ben: o, no: ben, duzeltme: [0, 0, 0], gorT: 0, alfa: 0, mac: m, sira: 0, sonTik: 0, ack: 0, kopuk: false,
-      durum: { ping: 0, jitter: 0, kayip: 0, derinlik: 0, hedef: 2, hiz: 1, ara: 0, bekleyen: 0, duzeltmeSayi: 0, enBuyukDuzeltme: 0, bozuk: 0, sonGelen: 0 }
+      durum: { ping: 0, jitter: 0, kayip: 0, derinlik: 0, hedef: 2, hiz: 1, ara: 0, bekleyen: 0, duzeltmeSayi: 0, enBuyukDuzeltme: 0, bozuk: 0, sonGelen: 0, bombaDuzeltme: 0 }
     };
     const D = c.durum;
     let ic = 0; const saat = sec.saat || (() => ic);
@@ -62,8 +63,7 @@
       if (!bekliyor && evre !== 'bitti') {
         const k = h.k, don = evre === 'don'; let aci = null;
         if (k.tur === (m.tur & 3)) { o.yaw = k.yaw; o.pitch = k.pitch; if (k.atesBas && k.aci) { aci = k.aci; o.yaw = aci[0]; o.pitch = aci[1]; } }
-        const kk = don ? MAC.kisitla(kb, k, false) : k;
-        if (don && SIM.SILAHLAR[o.silah].yakin) kk.durbun = false;
+        const kk = don ? MAC.donKomut(kb, k, o.silah) : k;
         SIM.hareket(o, kk, TIK, m.DH[ben], A, E);
         SIM.silah(o, kk, TIK, m.DA[ben], A, E);
         if (aci && o.yaw === aci[0] && o.pitch === aci[1]) { o.yaw = k.yaw; o.pitch = k.pitch; }
@@ -87,12 +87,28 @@
       for (let i = 0; i < n; i++) if (i !== ben) kutuKur(i);
       birAdim(h);
       h.olay.length = 0;
-      for (const e of E) { e.kim = ben; e.tahmin = true; e.sira = s; h.olay.push(e.t); kuyrukO.push(e); }
+      for (const e of E) { e.kim = ben; e.tahmin = true; e.sira = s; h.olay.push(e.t); kuyrukO.push(e); if (e.t === 'firlat') BOMBA.ekle(m.W, e, { tahmin: true, gec: Math.min(0.3, (D.ping + D.derinlik * TIK_MS + 8) / 1000) }); }
+      bombaTik();
       const L = paket.komutlar; L.length = 0;
       for (let j = 0; j < yedek && s - j > 0 && (j === 0 || s - j > c.ack); j++) L.push(halka[(s - j) & (HN - 1)].k);
       paketYolla(s);
       return true;
     };
+
+    // ---------- bombalar ----------
+    // Uçuş burada hesaplanır (aynı ilk yer ve hız aynı yolu verir), patlayış sunucudan beklenir. Süresi dolup haberi gelmeyen cisim yerinde durur;
+    // sunucunun hiç bilmediği bir atış (tahmin yanlışmış) ya da haberi kaybolan bir cisim bir süre sonra silinir.
+    const sekti = (ne, x, hiz) => { if (ne === 'sek' && m.sek) m.sek(x, hiz); };
+    function bombaTik() {
+      const L = m.W.cisim; if (!L.length && !m.W.duman.length) return;
+      BOMBA.adim(m.W, m.KB, TIK, sekti, true);
+      for (let i = L.length - 1; i >= 0; i--) if (L[i].bek > 2 || (L[i].tahmin && L[i].t > 1.2)) L.splice(i, 1);
+    }
+    function bombaOlay(e) {
+      const x = BOMBA.bul(m.W, e.kim, e.no);
+      if (e.t === 'firlat') { if (!x) BOMBA.ekle(m.W, e); else { x.tahmin = false; if (BOMBA.duzelt(x, e, m.KB)) D.bombaDuzeltme++; } }
+      else { if (x) m.W.cisim.splice(m.W.cisim.indexOf(x), 1); if (SIM.SILAHLAR[e.silah].atma.tur === 'duman') BOMBA.sisKoy(m.W, e.p, e.kim).t0 = e.tik; }   // t0: sunucuda açıldığı tik
+    }
 
     // ---------- düzeltme ----------
     function duzelt(s, sicra) {
@@ -123,11 +139,14 @@
       if (q.sira >= 0) { const h = halka[q.sira & (HN - 1)]; e.onceden = h.sira === q.sira && h.olay.indexOf(e.t) >= 0; }
       const S = m.ist[e.kim];
       if (e.t === 'basla') sayilir = true;
-      else if (e.t === 'tur') { sayilir = false; for (let i = 0; i < n; i++) m.verilen[i] = m.isabet[i] = 0; }
+      else if (e.t === 'firlat') bombaOlay(e);
+      else if (e.t === 'tur') { sayilir = false; BOMBA.temizle(m.W); for (let i = 0; i < n; i++) m.verilen[i] = m.isabet[i] = 0; }
       else if (e.t === 'turBitti') { sayilir = false; for (let i = 0; i < n; i++) { m.verilen[i] = e.verilen[i]; m.isabet[i] = e.isabet[i]; m.ist[i].hasar += e.verilen[i]; } }
       else if (S && sayilir && (e.t === 'ates' || e.t === 'bicak')) {
         if (e.t === 'ates') S.atis++;
         if (e.hedef >= 0) { m.isabet[e.kim]++; if (e.t === 'ates') { S.isabet++; if (e.bolge === 'kafa') S.kafa++; } if (e.oldu) S.oldurme++; }
+      } else if (e.t === 'patla') {
+        bombaOlay(e); const r = 1 - e.kim; if (S && sayilir && e.hasar[r] > 0) { m.isabet[e.kim]++; if (e.olu[r]) S.oldurme++; }
       }
       kuyrukO.push(e);
     }
@@ -168,6 +187,7 @@
         D.hedef = Math.max(2, Math.min(10, 1.5 + 2.2 * sap));
       }
       D.derinlik = s.derinlik; c.sonTik = s.tik; ackZ = z;
+      for (const d of m.W.duman) if (d.t0 >= 0) d.t = Math.max(d.t, (s.tik - d.t0) * TIK);   // sis en az sunucudaki kadar yaşlıdır (sayfa takılıp süre atlarsa bizde uzun kalmasın)
 
       const q = s.mac, yeniTur = q.tur !== turSon;
       m.evre = q.evre; m.sure = q.sure; m.tur = q.tur; m.duzen = q.duzen; m.kazanan = q.kazanan; m.turKazanan = q.turKazanan; m.neden = q.neden; m.tik = s.tik;
@@ -175,7 +195,7 @@
       for (const u of s.uzak) {
         const r = m.o[u.no];
         for (let i = 0; i < 3; i++) { r.p[i] = u.p[i]; r.v[i] = u.v[i]; }
-        r.yaw = u.yaw; r.pitch = u.pitch; r.comelT = u.comelT; r.comelik = u.comelik; r.yerde = u.yerde; r.canli = u.canli; r.yuru = u.yuru; r.kask = u.kask; r.can = u.can; r.silah = u.silah; r.durbun = u.durbun; r.doldur = u.doldur; r.cek = u.cek;
+        r.yaw = u.yaw; r.pitch = u.pitch; r.comelT = u.comelT; r.comelik = u.comelik; r.yerde = u.yerde; r.canli = u.canli; r.yuru = u.yuru; r.kask = u.kask; r.can = u.can; r.silah = u.silah; r.durbun = u.durbun; r.pim = u.pim; r.doldur = u.doldur; r.cek = u.cek;
       }
       if (yeniTur) { turSon = q.tur; bakis = [s.oz.yaw, s.oz.pitch]; }
       duzelt(s, yeniTur);
@@ -224,7 +244,7 @@
       if (!ilk) c.gorT = Math.min(c.gorT, c.sonTik + ENCOK_ILERI);   // rakip bundan öteye çizilmez; saat akmayı sürdürse gorT sunucunun önüne geçer, telafi kaybolurdu
     }
 
-    const cik = m.o.map(() => ({ p: [0, 0, 0], v: [0, 0, 0], yaw: 0, pitch: 0, comelT: 0, comelik: false, yerde: false, canli: false, yuru: false, silah: 0, durbun: 0, doldur: 0, cek: 0, can: 0 }));
+    const cik = m.o.map(() => ({ p: [0, 0, 0], v: [0, 0, 0], yaw: 0, pitch: 0, comelT: 0, comelik: false, yerde: false, canli: false, yuru: false, silah: 0, durbun: 0, pim: 0, doldur: 0, cek: 0, can: 0 }));
     c.rakip = function (i) {
       const H = uzakH[i], T = c.gorT, son = c.sonTik;
       if (!c.hazir || i === ben) return null;
@@ -235,7 +255,7 @@
       if (!a) a = b; if (!a) return null;
       if (b && b.tur !== a.tur) b = null;
       const r = cik[i];
-      r.yaw = a.yaw; r.pitch = a.pitch; r.comelT = a.comelT; r.comelik = a.comelik; r.yerde = a.yerde; r.canli = a.canli; r.yuru = a.yuru; r.silah = a.silah; r.durbun = a.durbun; r.doldur = a.doldur; r.cek = a.cek; r.can = a.can;
+      r.yaw = a.yaw; r.pitch = a.pitch; r.comelT = a.comelT; r.comelik = a.comelik; r.yerde = a.yerde; r.canli = a.canli; r.yuru = a.yuru; r.silah = a.silah; r.durbun = a.durbun; r.pim = a.pim; r.doldur = a.doldur; r.cek = a.cek; r.can = a.can;
       if (b && b !== a) {
         const f = Math.max(0, Math.min(1, (T - a.tik) / (b.tik - a.tik)));
         for (let j = 0; j < 3; j++) { r.p[j] = a.p[j] + (b.p[j] - a.p[j]) * f; r.v[j] = a.v[j] + (b.v[j] - a.v[j]) * f; }

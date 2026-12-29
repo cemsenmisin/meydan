@@ -10,10 +10,11 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
-import { dokuYukle, gurultuDokusu, dunyaKur as dunyaYap } from './dunya.js';
+import { dokuYukle, gurultuDokusu, dunyaKur as dunyaYap, ISIK } from './dunya.js';
 import { Silahlar } from './silah.js';
 import { Kisiler } from './kisi.js';
 import { Efektler } from './efekt.js';
+import { Bombalar } from './bomba.js';
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 const DER = Math.PI / 180;
@@ -22,7 +23,7 @@ const ISIK_ADLARI = ['harman', 'carsi', 'poligon'], kisaAd = ad => ad.toLowerCas
 
 let R, tuval, sahne, kamera, elSahne, elKamera, besteci, aoGecis, elGecis, isilti, smaa, fxaa, gunes, gunesHedef, elGunes, elOrtam, dokular, gurultu, modeller = {}, dunya = null, haritaSimdi = null;
 // dogrudan: sahne ara hedef olmadan doğrudan ekrana çizilir (kenarlar dört örnekle yumuşar; ışıltı ve ek ortam gölgesi yoktur): en hızlı ve en keskin yol.
-let silahlar, kisiler, efektler, olcek = 1, isikler = {}, ayar = { dogrudan: false, ao: true, isilti: true, golge: 4096, enCokPiksel: 1.5, kenar: 'smaa' },   // kenar: kenar yumuşatma ('smaa' | 'fxaa' | 'yok')
+let silahlar, kisiler, efektler, bombalar, olcek = 1, isikler = {}, ayar = { dogrudan: false, ao: true, isilti: true, golge: 4096, enCokPiksel: 1.5, kenar: 'smaa' },   // kenar: kenar yumuşatma ('smaa' | 'fxaa' | 'yok')
    gunesYonu = new THREE.Vector3(-0.25, -0.62, 0.74), hazir = false;
 const bilgi = { hata: '', gpu: '', kare: 0 };
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
@@ -89,7 +90,7 @@ async function baslat(t, kok, ilerleme) {
   elGunes = new THREE.DirectionalLight(0xfff0d8, GUNES_GUCU); elSahne.add(elGunes, elGunes.target);
   elOrtam = new THREE.HemisphereLight(0xe4ecfa, 0x9c8e78, 1.1); elSahne.add(elOrtam);
 
-  efektler = new Efektler(sahne, elSahne, gurultu); silahlar = new Silahlar(elSahne, kol, kolDoku); kisiler = new Kisiler(sahne, manken, silahlar);
+  efektler = new Efektler(sahne, elSahne, gurultu); silahlar = new Silahlar(elSahne, kol, kolDoku); kisiler = new Kisiler(sahne, manken, silahlar); bombalar = new Bombalar(sahne, silahlar);
 
   // Ölçüldü (M4, 1920×1080): dört örnekli (MSAA) yarım kayan hedef kare başına 4-7 ms tutuyordu. Onun yerine kenarlar son geçişte
   // yumuşatılır (SMAA ya da FXAA); ortam gölgesi ve ışıltı yarım çözünürlükte hesaplanır (tam çözünürlükte 11 ve 3-7 ms idiler).
@@ -110,6 +111,15 @@ async function baslat(t, kok, ilerleme) {
   aoGecis.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, radiusExponent: 1, rings: 2, samples: 8 });
   { const eski = aoGecis.render.bind(aoGecis); aoGecis.render = (...a) => { const g = efektler.grup.visible; efektler.grup.visible = false; eski(...a); efektler.grup.visible = g; }; }   // efektler ortam gölgesine girmez
   besteci.addPass(aoGecis);
+  // Sis, ortam gölgesinden sonra çizilir (yoksa arkasındaki köşelerin gölgesi sisin üstüne düşerdi). Ortam gölgesi iki ara hedefi değiştirdiği için sahnenin derinliği öteki hedefte kalır; oradan okunur.
+  besteci.addPass({ enabled: true, needsSwap: false, clear: false, renderToScreen: false, setSize() { /* boyu hedeften okur */ }, dispose() { /* kaynağı yok */ },
+    render(r, yaz, oku) {
+      if (!bombalar.dumanVar && !efektler.onVar) return;
+      const ao = aoGecis.enabled, once = r.autoClear; r.autoClear = false; r.setRenderTarget(oku);
+      if (bombalar.dumanVar) bombalar.ciz(r, kamera, ao ? yaz.depthTexture : null, !ao, oku.width, oku.height);
+      if (efektler.onVar) { if (ao) derinlikTasi(yaz, oku); r.setRenderTarget(oku); r.render(efektler.onSahne, kamera); }   // sisin önündeki alev, toz ve izler
+      r.autoClear = once;
+    } });
   elGecis = new RenderPass(elSahne, elKamera); elGecis.clear = false; elGecis.clearDepth = true; besteci.addPass(elGecis);
   isilti = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.1, 0.4, 1.6);
   { const boyut = UnrealBloomPass.prototype.setSize; isilti.setSize = (w, h) => boyut.call(isilti, Math.max(2, Math.round(w / 2)), Math.max(2, Math.round(h / 2))); }   // yarım çözünürlük
@@ -126,6 +136,7 @@ function boyutla() {
   const w = Math.max(2, zorBoy ? zorBoy[0] : tuval.clientWidth), h = Math.max(2, zorBoy ? zorBoy[1] : tuval.clientHeight), oran = Math.max(0.5, Math.min(ayar.enCokPiksel, window.devicePixelRatio || 1) * olcek);
   const boy = w + 'x' + h + '@' + oran + (ayar.dogrudan ? 'd' : 'b'); if (boy === sonBoy) return; sonBoy = boy;   // değişmediyse ara hedefler yeniden kurulmaz
   R.setPixelRatio(oran); R.setSize(w, h, false);
+  if (bombalar) bombalar.isin = 2;   // çizim yolu değişmiş olabilir: sisin öteki gölgelendiricisi de şimdi derlensin
   if (ayar.dogrudan) { besteci.setPixelRatio(1); besteci.setSize(2, 2); } else { besteci.setPixelRatio(oran); besteci.setSize(w, h); }   // doğrudan çizimde ara hedefler bellek tutmasın
   kamera.aspect = elKamera.aspect = w / h; kamera.updateProjectionMatrix(); elKamera.updateProjectionMatrix();
 }
@@ -145,7 +156,31 @@ function dunyaKur(harita) {
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const x of [s[0] - 40, s[2] + 40]) for (const y of [s[1] - 40, s[3] + 40]) for (const z of [-4, 380]) { v1.set(x, y, z).applyMatrix4(bak); x0 = Math.min(x0, v1.x); x1 = Math.max(x1, v1.x); y0 = Math.min(y0, v1.y); y1 = Math.max(y1, v1.y); z0 = Math.min(z0, v1.z); z1 = Math.max(z1, v1.z); }
   kam.left = x0; kam.right = x1; kam.bottom = y0; kam.top = y1; kam.near = Math.max(1, -z1 - 20); kam.far = -z0 + 20; kam.updateProjectionMatrix();
-  efektler.temizle(); kisiler.temizle();
+  efektler.temizle(); kisiler.temizle(); bombalar.temizle();
+}
+
+// Bir hedefin derinliğini aynı boydaki öteki hedefe kopyalar (ortam gölgesi geçişi hedefleri değiştirdiği için sahnenin derinliği ötekinde kalır).
+function derinlikTasi(a, b) {
+  const gl = R.getContext(), pa = R.properties.get(a).__webglFramebuffer, pb = R.properties.get(b).__webglFramebuffer; if (!pa || !pb || a.width !== b.width || a.height !== b.height) return;
+  R.state.bindFramebuffer(gl.READ_FRAMEBUFFER, pa); R.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, pb); gl.blitFramebuffer(0, 0, a.width, a.height, 0, 0, b.width, b.height, gl.DEPTH_BUFFER_BIT, gl.NEAREST); R.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+}
+// Sisin içindeki oyuncular için derinlik: yalnız buluta yakın kişiler ayrı bir hedefe çizilir (doğrudan yolda ekranın kendi derinliği okunamaz). Ana çizimden ÖNCE yapılır:
+// kare ortasında hedef değiştirmek bu ekran kartında dört örnekli görüntüyü belleğe yazıp geri okuturdu.
+let kisiHedef = null, kisiMalzeme = null;
+function kisiDerinlik(w, h) {
+  const sis = bombalar.sisler.filter(s => s.kim && s.ag.visible); let var1 = false; const gizli = [];
+  for (const s of kisiler.liste.values()) {
+    if (!s.kok.visible) continue;
+    const p = s.kok.position; if (sis.some(q => Math.hypot(p.x - q.u.sM.value.x, p.y - q.u.sM.value.y) < q.u.sR.value.x * 1.35 + 30)) var1 = true; else gizli.push(s.kok);
+  }
+  if (!var1) return null;
+  if (!kisiHedef) { kisiHedef = new THREE.WebGLRenderTarget(w, h, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthTexture: new THREE.DepthTexture(w, h) }); kisiMalzeme = new THREE.MeshBasicMaterial({ colorWrite: false }); }
+  if (kisiHedef.width !== w || kisiHedef.height !== h) kisiHedef.setSize(w, h);
+  const arka = sahne.background, golge = R.shadowMap.autoUpdate, otekiler = [dunya, efektler.grup, bombalar.grup, ...gizli];
+  for (const g of otekiler) if (g) g.visible = false;
+  sahne.background = null; sahne.overrideMaterial = kisiMalzeme; R.shadowMap.autoUpdate = false; R.autoClear = true; R.setRenderTarget(kisiHedef); R.render(sahne, kamera);
+  sahne.background = arka; sahne.overrideMaterial = null; R.shadowMap.autoUpdate = golge; for (const g of otekiler) if (g) g.visible = true;
+  return kisiHedef.depthTexture;
 }
 
 // Göz ile güneş arasında engel var mı? (eldeki silahın gölgede kararması için) Çarpışma kutularına ışın atılır.
@@ -157,7 +192,7 @@ function gunesGorur(goz) {
 }
 
 let elIsik = 1, sonZaman = 0;
-// g: { goz, yaw, pitch, dikeyFov, dt, el: {...} | null, oyuncular: [...] }   (el ve oyuncu alanları silah.js ve kisi.js başında)
+// g: { goz, yaw, pitch, dikeyFov, dt, el: {...} | null, oyuncular: [...], W: bomba dünyası (bomba.js), alfa: son iki tik arasındaki yer }   (el ve oyuncu alanları silah.js ve kisi.js başında)
 function ciz(g) {
   if (!hazir) return;
   const dt = g.dt >= 0 ? Math.min(0.1, g.dt) : 0.016, cy = Math.cos(g.yaw * DER), sy = Math.sin(g.yaw * DER), cp = Math.cos(g.pitch * DER), sp = Math.sin(g.pitch * DER);
@@ -171,12 +206,20 @@ function ciz(g) {
   elSahne.environmentRotation.setFromRotationMatrix(new THREE.Matrix4().makeRotationX(Math.PI / 2).premultiply(new THREE.Matrix4().extractRotation(kamera.matrixWorldInverse)));
   silahlar.guncelle(g.el, dt, kamera, elKamera, g);
   kisiler.guncelle(g.oyuncular || [], dt);
-  efektler.guncelle(dt, kamera, R.domElement.height);
+  efektler.guncelle(dt, kamera, R.domElement.height, g.W);
+  bombalar.ucanlar(g.W, g.alfa >= 0 ? g.alfa : 1, dt); bombalar.yol(g.yol || null, kamera); bombalar.sis(g.W, kamera, haritaSimdi ? haritaSimdi.kutular : [], gunesYonu, dunya && dunya.userData.engel);
   // Doğrudan yol: sahne, ardından eldeki silah aynı hedefe. Derinlik arada silinmez (kare ortasında silmek bu ekran kartında 0,3 ms tutuyor): silah derinlik aralığının
   // en öndeki onda birine sıkıştırılır. Dünyada o aralığa düşen tek yer kameraya 2,2 birimden yakın olandır; oyuncu gövdesi hiçbir şeye o kadar yaklaşamaz.
-  if (ayar.dogrudan) { const gl = R.getContext(); R.setRenderTarget(null); R.autoClear = true; R.render(sahne, kamera); R.autoClear = false; gl.depthRange(0, 0.1); try { R.render(elSahne, elKamera); } finally { gl.depthRange(0, 1); R.autoClear = true; } }
+  if (ayar.dogrudan) { const gl = R.getContext(); if (bombalar.dumanVar) bombalar.hazirla(R, kamera, kisiDerinlik, R.domElement.width, R.domElement.height); R.setRenderTarget(null); R.autoClear = true; R.render(sahne, kamera); R.autoClear = false; if (bombalar.dumanVar) bombalar.ser(R, kamera); if (efektler.onVar) R.render(efektler.onSahne, kamera); gl.depthRange(0, 0.1); try { R.render(elSahne, elKamera); } finally { gl.depthRange(0, 1); R.autoClear = true; } }
   else besteci.render(dt);
   bilgi.kare++; sonZaman += dt;
+}
+
+// Bomba patladı: görüntüsü efektlerde; is lekesi için altındaki yüzey bulunur (en çok 40 birim aşağıda).
+const asagi = { t: 0, i: -1, n: [0, 0, 0] };
+function patla(p, tur) {
+  let z = null; if (haritaSimdi && window.SIM && tur !== 'duman') { window.SIM.isin(haritaSimdi.kutular, p, [0, 0, -1], asagi); if (asagi.t < 40) z = { p: [p[0], p[1], p[2] - asagi.t], n: [0, 0, 1] }; }
+  efektler.patla(p, tur, z);
 }
 
 // Namlunun dünyadaki yeri (mermi izinin başlangıcı): eldeki silahın namlu ucu, dünya kamerasına çevrilerek.
@@ -186,9 +229,9 @@ const tekPiksel = new Uint8Array(4);
 const CIZIM = {
   baslat, boyutla, boyZorla, olcekVer, ayarVer, dunyaKur, ciz, namluYeri, bilgi,
   bitir: () => { const gl = R.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, tekPiksel); },   // ölçüm için: bir piksel okumak ekran kartının sıradaki bütün işi bitirmesini bekletir
-  iz: (a, b, guc) => efektler.iz(a, b, guc), temizle: kisilerDe => { efektler.temizle(); if (kisilerDe) kisiler.temizle(); }, vurus: (p, n, tur) => efektler.vurus(p, n, tur), alev: (p, yalnizIsik) => efektler.alev(p, yalnizIsik),
+  iz: (a, b, guc) => efektler.iz(a, b, guc), temizle: kisilerDe => { efektler.temizle(); bombalar.temizle(); if (kisilerDe) kisiler.temizle(); }, patla, vurus: (p, n, tur) => efektler.vurus(p, n, tur), alev: (p, yalnizIsik) => efektler.alev(p, yalnizIsik),
   rakipNamlu: id => kisiler.namlu(id), kisiOlay: (id, olay, ek) => kisiler.olay(id, olay, ek),
-  get gunesYonu() { return [gunesYonu.x, gunesYonu.y, gunesYonu.z]; }, get cizici() { return R; }, get sahne() { return sahne; }, get kamera() { return kamera; }, get el() { return silahlar; }, get ic() { return { besteci, aoGecis, isilti, smaa, fxaa, gunes, elGecis, dunya, kisiler }; }, THREE
+  get gunesYonu() { return [gunesYonu.x, gunesYonu.y, gunesYonu.z]; }, get cizici() { return R; }, get sahne() { return sahne; }, get kamera() { return kamera; }, get el() { return silahlar; }, get ic() { return { bombalar, efektler, besteci, aoGecis, isilti, smaa, fxaa, gunes, elGecis, dunya, kisiler, ISIK }; }, THREE
 };
 window.CIZIM = CIZIM;
 export default CIZIM;

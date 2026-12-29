@@ -118,7 +118,10 @@ const ton = (r, t, oyna) => { const k = 1 + (r() - 0.5) * oyna; return [t[0] * k
 // ---------- malzemeler ----------
 // Pişmiş dolaylı ışık katı: gökyüzünün dağınık ortam ışığı yerine köşelerdeki "isik" değeri kullanılır (gölgede kalan köşe koyu, güneşli zemine bakan duvar aydınlık).
 // Güneş gerçek zamanlı kalır. Kabartma dokusu, ışığın çoğunun yukarıdan geldiği varsayımıyla pişmiş ışığı da biraz oynatır (gölgede yüzeyler dümdüz görünmesin).
-const ISIK = { olcek: { value: 2.6 }, acik: { value: 2.2 } };
+// DOLAYLI: pişmiş dolaylı ışığın kazancı (dolgu ışığı). 1 iken gölgeler gerçekçi ama oyun için fazla koyuydu: oyuncu boyundaki piksellerin dörtte biri
+// neredeyse siyahtı (L* < 15), gölgedeki rakip seçilmiyordu. 1,6 ile gölgedeki sıva L* 27'den 40'a çıkar; güneşli yerler pek değişmez (0.7).
+const DOLAYLI = 1.6;
+export const ISIK = { olcek: { value: 2.6 * DOLAYLI }, acik: { value: 2.2 * DOLAYLI } };
 const ISIK_PARCA = `
 #if defined( RE_IndirectDiffuse )
   vec3 isikYon = normalize( nonPerturbedNormal + 0.7 * normalize( ( viewMatrix * vec4( 0.0, 0.0, 1.0, 0.0 ) ).xyz ) );
@@ -282,8 +285,8 @@ function kuyu(Y, a, b, r) {
 }
 // Boyalı tahta perde (uzun ince engeller): dikmeler arasında yatay tahtalar, dikmelerde demir kuşak.
 function tahtaPerde(Y, a, b, r, boya) {
-  const e = (b[0] - a[0]) >= (b[1] - a[1]) ? 0 : 1, o = 1 - e, L = b[e] - a[e], n = Math.max(1, Math.round(L / 70)), g = [0.5 + boya[0] * 0.6, 0.5 + boya[1] * 0.6, 0.5 + boya[2] * 0.6];
-  for (let i = 0; i <= n; i++) { const p = [0, 0, a[2]], q = [0, 0, b[2]]; p[e] = a[e] + (L - 7) * i / n; q[e] = p[e] + 7; p[o] = a[o]; q[o] = b[o]; Y.kutu('tahta', p, q, [0.6, 0.56, 0.5], 31, r() * 9);
+  const e = (b[0] - a[0]) >= (b[1] - a[1]) ? 0 : 1, o = 1 - e, L = b[e] - a[e], n = Math.max(1, Math.round(L / 70)), g = [1.9 + boya[0] * 3.2, 1.9 + boya[1] * 3.2, 1.9 + boya[2] * 3.2];   // ahşap dokusu çok koyudur (yansıtma 0,06): boyalı tahtanın gölgede siyaha düşmemesi için çarpan yüksek tutulur
+  for (let i = 0; i <= n; i++) { const p = [0, 0, a[2]], q = [0, 0, b[2]]; p[e] = a[e] + (L - 7) * i / n; q[e] = p[e] + 7; p[o] = a[o]; q[o] = b[o]; Y.kutu('tahta', p, q, [2.25, 1.95, 1.55], 31, r() * 9);
     for (const f of [0.22, 0.78]) { const z = a[2] + (b[2] - a[2]) * f; Y.kutu('demir', [p[0] - 0.2, p[1] - 0.2, z], [q[0] + 0.2, q[1] + 0.2, z + 2.2], DEMIR, 15); } }
   const sira = Math.max(2, Math.round((b[2] - a[2]) / 8)), sh = (b[2] - a[2] - 3) / sira;
   for (let j = 0; j < sira; j++) { const p = [0, 0, a[2] + 1.5 + j * sh + 0.35], q = [0, 0, a[2] + 1.5 + (j + 1) * sh - 0.35]; p[e] = a[e] + 1; q[e] = b[e] - 1; p[o] = a[o] + 3 + r() * 0.5; q[o] = b[o] - 3 - r() * 0.5; Y.kutu('tahta', p, q, ton(r, g, 0.24), 31, r() * 9); }
@@ -596,9 +599,9 @@ export function dunyaKur(harita, R, D, G, M, isik) {
   const Y = yiginKur(harita, R, esya);
   // Pişmiş ışık dosyası bu geometriye aitse kullanılır; değilse (harita değişti, dosya eski) düz ortam ışığına dönülür.
   let veri = null;
-  if (isik && isik.byteLength === ISIK_BASLIK + Y.os.length * 3) { const b = new DataView(isik); if (b.getUint32(0, true) === ISIK_IMZA && b.getUint32(4, true) === Y.os.length && b.getUint32(8, true) === Y.ozet()) { veri = new Uint8Array(isik, ISIK_BASLIK); ISIK.olcek.value = b.getFloat32(12, true); ISIK.acik.value = b.getFloat32(16, true); } }
-  if (!veri) { ISIK.olcek.value = 2.6; ISIK.acik.value = 2.2; }
-  grup.userData.isik = !!veri; grup.userData.ornek = Y.os.length;
+  if (isik && isik.byteLength === ISIK_BASLIK + Y.os.length * 3) { const b = new DataView(isik); if (b.getUint32(0, true) === ISIK_IMZA && b.getUint32(4, true) === Y.os.length && b.getUint32(8, true) === Y.ozet()) { veri = new Uint8Array(isik, ISIK_BASLIK); ISIK.olcek.value = b.getFloat32(12, true) * DOLAYLI; ISIK.acik.value = b.getFloat32(16, true) * DOLAYLI; } }
+  if (!veri) { ISIK.olcek.value = 2.6 * DOLAYLI; ISIK.acik.value = 2.2 * DOLAYLI; }
+  grup.userData.isik = !!veri; grup.userData.ornek = Y.os.length; grup.userData.engel = Y.engel;   // engel: çarpışma kutularından taşan parçalar (evlerin üst katları, saçaklar): sisin güneş payı için
   for (const ag of Y.aglar(ad => (ad === 'zemin' ? zm : malAl(ad)), veri)) grup.add(ag);
   // arka plan (duvarların ötesi): pişmiş ışığı yoktur; açık gök ışığının biraz altında, hafif mavi bir değer alır
   { const k = c => Math.round(255 * Math.sqrt(Math.min(1, ISIK.acik.value * 0.8 * c / ISIK.olcek.value))); arkaPlan(grup, Y.P3, malAl, veri ? [k(0.93), k(1), k(1.12)] : [255, 255, 255]); }

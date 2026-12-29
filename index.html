@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meydan: 1v1 düello</title>
 <link rel="icon" href="data:,">
-<script type="importmap">{"imports":{"three":"./s-82144f9f/kutuphane/three/build/three.module.js","three/addons/":"./s-82144f9f/kutuphane/three/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./s-6bb31cac/kutuphane/three/build/three.module.js","three/addons/":"./s-6bb31cac/kutuphane/three/examples/jsm/"}}</script>
 <script>window.MEYDAN_KOK = 'varlik/'; if (/[?&]test=1/.test(location.search)) window.__meydanTest = true;</script>
 <style>
   :root { --vurgu: #f0863a; --yazi: #eef1f5; --soluk: #a3adba; --cizgi: rgba(255,255,255,.13); --nBoy: 7px; --nBosluk: 4px; --nKalin: 2px; --nRenk: #39ff88; }
@@ -29,7 +29,7 @@
   #mermi.az .buyuk { color: #ff6b5e; }
   #duyuru { left: 50%; top: 22%; transform: translateX(-50%); font-size: 17px; text-align: center; padding: 12px 20px; max-width: 80vw; }
   #duyuru b { display: block; font-size: 26px; }
-  #ipucu { left: 14px; bottom: 16px; font-size: 12.5px; color: #d3d9e2; max-width: 46vw; line-height: 1.6; }
+  #ipucu { left: 14px; bottom: 16px; font-size: 12.5px; color: #d3d9e2; max-width: calc(50vw - 100px); line-height: 1.6; }
   #can { left: 18px; bottom: 16px; padding: 10px 16px; }
   #can .buyuk { font-size: 40px; font-weight: 700; line-height: 1; }
   #can .ad { font-size: 12.5px; color: var(--soluk); margin-top: 4px; }
@@ -50,6 +50,13 @@
   #durbun::before, #durbun::after { content: ""; position: absolute; background: rgba(0,0,0,.9); }
   #durbun::before { left: 0; right: 0; top: calc(50% - .5px); height: 1px; }
   #durbun::after { top: 0; bottom: 0; left: calc(50% - .5px); width: 1px; }
+  #pano #yeni { font-size: 14px; color: #d3d9e2; margin: 0 0 6px; } #yeni b { color: var(--vurgu); }
+  #bombalar { position: absolute; right: 18px; bottom: 112px; display: flex; gap: 6px; }
+  #bombalar span { background: rgba(13,16,21,.58); border: 1px solid transparent; border-radius: 8px; padding: 4px 10px 4px 5px; font-size: 12.5px; color: #d3d9e2; }
+  #bombalar span.secili { border-color: var(--vurgu); color: #fff; }
+  #bombalar span.bitti { opacity: .32; }
+  #beyaz { position: absolute; inset: 0; background: #fffdf7; opacity: 0; }
+  #bombalar kbd { font: inherit; background: rgba(255,255,255,.14); border-radius: 5px; padding: 1px 6px; color: #fff; margin-right: 6px; }
   #ipucu kbd, #pano kbd { font: inherit; background: rgba(255,255,255,.14); border-radius: 5px; padding: 1px 6px; color: #fff; }
   #nisan { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
   #nisan i { position: absolute; background: var(--nRenk); box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
@@ -119,6 +126,7 @@
   <div id="kizar"></div>
   <div id="durbun" hidden></div>
   <div id="hasarYon" hidden><i></i></div>
+  <div id="beyaz"></div>
   <div id="olcum" class="pil"></div>
   <div id="sayim" class="pil"></div>
   <div id="sure" class="pil" hidden></div>
@@ -127,12 +135,14 @@
   <div id="akis"></div>
   <div id="duyuru" class="pil" hidden></div>
   <div id="hiz" class="pil"></div>
+  <div id="bombalar" hidden></div>
   <div id="mermi" class="pil"><span class="buyuk" id="m-sarjor">30</span><span class="kucuk" id="m-yedek">/ 90</span><div class="ad" id="m-ad">Balyoz</div></div>
   <div id="ipucu" class="pil"></div>
 </div>
 <div id="perde">
   <div id="pano">
-    <h1>Meydan <small>1v1 düello · sürüm 0.7</small></h1>
+    <h1>Meydan <small>1v1 düello · sürüm 0.8</small></h1>
+    <p id="yeni"><b>Yeni:</b> ışık, sis ve el bombası (<kbd>Z</kbd> <kbd>X</kbd> <kbd>V</kbd>, basılı tut, bırak); mermi artık tahta siperden geçiyor.</p>
     <p id="aciklama">Bota karşı turlu 1v1. Her tur iki taraf karşı uçta doğar; rakibini indiren turu alır, hedef tura ilk ulaşan maçı kazanır. Antrenman alanında hareketi ve silahları rahatça deneyebilirsin.</p>
     <div id="sonucKart" hidden><b></b><span></span><span></span></div>
     <div class="secim">
@@ -142,6 +152,7 @@
       <span>Maç</span><div class="secenek" id="sec-hedef"></div>
       <span>Tüfeğin</span><div class="secenek" id="sec-tufek"></div>
       <span>Tabancan</span><div class="secenek" id="sec-tabanca"></div>
+      <span>Bombalar</span><div class="secenek" id="sec-bomba"></div>
     </div>
     <button id="duello" class="ana">Düelloya başla</button><button id="oyna" class="dugme buyukce">Antrenman alanı</button><button id="birak" class="dugme buyukce" hidden>Maçı bırak</button>
     <label class="onay"><input type="checkbox" id="tam"> Tam ekranda oyna</label>
@@ -166,27 +177,30 @@
       <li><kbd>Shift</kbd> sessiz yürü (bot ayak sesini duymaz)</li>
       <li><kbd>Sol tık</kbd> ateş</li>
       <li><kbd>Sağ tık</kbd> dürbün (Kartal), saplama (bıçak)</li>
+      <li><kbd>4</kbd> sıradaki bomba; doğrudan: <kbd>Z</kbd> ışık, <kbd>X</kbd> sis, <kbd>V</kbd> el bombası</li>
+      <li>Bomba: <kbd>Sol tık</kbd> basılı tut, bırakınca uzağa atar; <kbd>Sağ tık</kbd> yakına, ikisi birden ortaya</li>
       <li><kbd>R</kbd> doldur</li>
       <li><kbd>F</kbd> silahı incele</li>
-      <li><kbd>1</kbd> ana silah, <kbd>2</kbd> tabanca, <kbd>3</kbd> bıçak, <kbd>Q</kbd> son silah (antrenmanda <kbd>1</kbd>–<kbd>7</kbd>)</li>
+      <li><kbd>1</kbd> ana silah, <kbd>2</kbd> tabanca, <kbd>3</kbd> bıçak, <kbd>Q</kbd> son silah (antrenmanda <kbd>1</kbd>–<kbd>7</kbd>, bombalar <kbd>8</kbd> <kbd>9</kbd> <kbd>0</kbd>)</li>
       <li><kbd>T</kbd> 60 saniyelik antrenman, <kbd>B</kbd> başa dön (antrenman alanında)</li>
       <li><kbd>Esc</kbd> bu ekran (bota karşı oyun durur; arkadaşla maç sürer)</li>
     </ul>
-    <p style="font-size:13.5px;color:var(--soluk)">Silahlar: Balyoz ve Mızrak (tüfek), Arı (hafif makineli), Kartal (keskin nişancı), Tokmak ve İğne (tabanca), bıçak. Herkes zırh ve kaskla başlar. Koşarken ve havadayken mermi dağılır: ters tuşla durup atmak gerekir; çömelerek yürümek isabeti bozmaz. Seri atışta mermi nişangâhın üstüne çıkar, fareyi aşağı çekmek gerekir. Bıçak eldeyken en hızlı koşulur. Antrenman alanında yedek mermi bitmez; atış alanında zemindeki çizgiler 500, 1000 ve 1500 birimi gösterir, girişte sağındaki duvarda sekme desenini görmek için kırmızı bir nişan çerçevesi var.</p>
+    <p style="font-size:13.5px;color:var(--soluk)">Silahlar: Balyoz ve Mızrak (tüfek), Arı (hafif makineli), Kartal (keskin nişancı), Tokmak ve İğne (tabanca), bıçak. Herkes zırh ve kaskla başlar. Koşarken ve havadayken mermi dağılır: ters tuşla durup atmak gerekir; çömelerek yürümek isabeti bozmaz. Seri atışta mermi nişangâhın üstüne çıkar, fareyi aşağı çekmek gerekir. Bıçak eldeyken en hızlı koşulur. Mermi sandık, saman ve fıçıdan zayıflayarak geçer; taş duvardan geçmez. Herkes her tur bir ışık bombası (Çakar), bir sis bombası (Duman) ve bir el bombası (Gülle) alır: Çakar ona bakanı kör eder, Duman 18 saniye görüşü kapatır, Gülle yakındakine ağır hasar verir. Antrenman alanında yedek mermi bitmez; atış alanında zemindeki çizgiler 500, 1000 ve 1500 birimi gösterir, girişte sağındaki duvarda sekme desenini görmek için kırmızı bir nişan çerçevesi var.</p>
     <div id="ayarlar"></div>
   </div>
 </div>
-<script src="s-82144f9f/src/sim.js"></script>
-<script src="s-82144f9f/src/harita.js"></script>
-<script src="s-82144f9f/src/mac.js"></script>
-<script src="s-82144f9f/src/bot.js"></script>
-<script src="s-82144f9f/src/ses.js"></script>
-<script src="s-82144f9f/src/ag/kodla.js"></script>
-<script src="s-82144f9f/src/ag/tasima.js"></script>
-<script src="s-82144f9f/src/ag/oda.js"></script>
-<script src="s-82144f9f/src/ag/istemci.js"></script>
-<script src="s-82144f9f/src/ag/bulus.js"></script>
-<script src="s-82144f9f/src/ag/rtc.js"></script>
-<script type="module" src="s-82144f9f/src/oyun.js"></script>
+<script src="s-6bb31cac/src/sim.js"></script>
+<script src="s-6bb31cac/src/harita.js"></script>
+<script src="s-6bb31cac/src/bomba.js"></script>
+<script src="s-6bb31cac/src/mac.js"></script>
+<script src="s-6bb31cac/src/bot.js"></script>
+<script src="s-6bb31cac/src/ses.js"></script>
+<script src="s-6bb31cac/src/ag/kodla.js"></script>
+<script src="s-6bb31cac/src/ag/tasima.js"></script>
+<script src="s-6bb31cac/src/ag/oda.js"></script>
+<script src="s-6bb31cac/src/ag/istemci.js"></script>
+<script src="s-6bb31cac/src/ag/bulus.js"></script>
+<script src="s-6bb31cac/src/ag/rtc.js"></script>
+<script type="module" src="s-6bb31cac/src/oyun.js"></script>
 </body>
 </html>
