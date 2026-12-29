@@ -15,7 +15,7 @@
 })(typeof self !== 'undefined' ? self : this, function (SIM) {
   'use strict';
 
-  const T_KOMUT = 0xA1, T_ANLIK = 0xB1;   // paket türü + protokol sürümü
+  const T_KOMUT = 0xA2, T_ANLIK = 0xB2;   // paket türü + protokol sürümü
   const ENCOK_OYUNCU = 4, ENCOK_BOY = 4096, ENCOK_KOMUT = 8, GOR_BOL = 64, GOR_YOK = 0xFFFF, ACI_BOL = 512, SN = SIM.SILAHLAR.length;
   const EVRE = ['don', 'oyna', 'ara', 'bitti'], NEDEN = ['', 'olum', 'berabere', 'sure'], DUZEN = ['tufek', 'hafif', 'nisanci', 'tabanca', 'karisik'];
 
@@ -118,8 +118,8 @@
   // ---------- oyuncunun tam durumu (kayıpsız) ----------
   // Kesirli alanlar: [ad, olağan değer]. Olağan değerdeyse hiç yazılmaz; alan başına 2 bit tür: 0 olağan, 1 = 4 bayt (tam), 2 = 8 bayt.
   const KESIR = [['yaw', 0], ['pitch', 0], ['comelT', 0], ['gorusKay', 0], ['yorgun', 0], ['adimYol', 0], ['sonraki', 0], ['doldur', 0], ['cek', 0], ['sekme', 0], ['sonAtes', 99], ['ceza', 0],
-    ['atesTampon', 0], ['saplaTampon', 0], ['darbe', 0], ['durbunT', 0], ['durbunGeriT', 0], ['zirh', 100], ['comelHiz', 8], ['comelSon', 1]];
-  const TAM = ['silah', 'atisNo', 'durbun', 'durbunGeri', 'can', 'tohum'], IKIL = ['yerde', 'comelik', 'kask', 'canli', 'yuru', 'sikisti', 'comelTus'];
+    ['atesTampon', 0], ['saplaTampon', 0], ['darbe', 0], ['durbunT', 0], ['durbunGeriT', 0], ['zirh', 100], ['comelHiz', 8], ['comelSon', 1], ['pimT', 0], ['kor', 0]];
+  const TAM = ['silah', 'atisNo', 'durbun', 'durbunGeri', 'can', 'tohum', 'pim'], IKIL = ['yerde', 'comelik', 'kask', 'canli', 'yuru', 'sikisti', 'comelTus'];
   const KN = KESIR.length, FN = 6 + KN + SN;   // p, v, kesirli alanlar, bekle
   const kv = new Float64Array(FN);
   function durumYaz(q) {
@@ -152,7 +152,7 @@
     const b = o8(), b2 = o8(); if ((b >> IKIL.length) || b2 > 1) bozuk = true;
     for (let i = 0; i < IKIL.length; i++) q[IKIL[i]] = !!(b & (1 << i));
     for (let i = 0; i < TAM.length; i++) q[TAM[i]] = oz();
-    if (q.silah < 0 || q.silah >= SN || q.durbun < 0 || q.durbun > 2 || q.durbunGeri < 0 || q.durbunGeri > 2 || q.atisNo < 0 || Math.abs(q.tohum) > 4294967295) bozuk = true;
+    if (q.silah < 0 || q.silah >= SN || q.durbun < 0 || q.durbun > 2 || q.durbunGeri < 0 || q.durbunGeri > 2 || q.pim < 0 || q.pim > 3 || q.atisNo < 0 || Math.abs(q.tohum) > 4294967295) bozuk = true;
     const cm = ov(); if (cm >> SN) bozuk = true;
     for (let i = 0; i < SN && !bozuk; i++) if (cm & (1 << i)) { q.cephane[i].sarjor = ov(); q.cephane[i].yedek = ov(); }
     if (b2 & 1) { const n = o8(); if (n < 1 || n > SN) bozuk = true; q.elde = []; for (let i = 0; i < n && !bozuk; i++) q.elde.push(sinirla(o8(), SN)); }
@@ -184,7 +184,7 @@
   const yaw16 = a => Math.round((((a % 360) + 360) % 360) * 65536 / 360) & 65535, sn64 = v => kis(Math.ceil(v * 64), 0, 255);
   function uzakYaz(no, q) {
     let b = 0; for (let i = 0; i < 5; i++) if (q[UZAK_IKIL[i]]) b |= 1 << i;
-    y8(b | (no << 5) | (q.doldur > 0 || q.cek > 0 ? 128 : 0)); y8(q.silah | (q.durbun << 4));
+    y8(b | (no << 5) | (q.doldur > 0 || q.cek > 0 ? 128 : 0)); y8(q.silah | (q.durbun << 4) | (q.pim << 6));
     yf(q.p[0]); yf(q.p[1]); yf(q.p[2]);
     for (let i = 0; i < 3; i++) { Y.setInt16(y, kis(Math.round(q.v[i] * 8), -32767, 32767)); y += 2; }
     y16(yaw16(q.yaw)); Y.setInt16(y, Math.round(kis(q.pitch, -90, 90) * 360)); y += 2;
@@ -192,7 +192,7 @@
     if (b >= 0 && (q.doldur > 0 || q.cek > 0)) { y8(sn64(q.doldur)); y8(sn64(q.cek)); }
   }
   function uzakOku() {
-    const b = o8(), s = o8(), u = { no: (b >> 5) & 3, p: [of(), of(), of()], v: [0, 0, 0], yaw: 0, pitch: 0, comelT: 0, can: 0, silah: sinirla(s & 15, SN), durbun: sinirla(s >> 4, 3), doldur: 0, cek: 0 };
+    const b = o8(), s = o8(), u = { no: (b >> 5) & 3, p: [of(), of(), of()], v: [0, 0, 0], yaw: 0, pitch: 0, comelT: 0, can: 0, silah: sinirla(s & 15, SN), durbun: sinirla((s >> 4) & 3, 3), pim: s >> 6, doldur: 0, cek: 0 };
     for (let i = 0; i < 5; i++) u[UZAK_IKIL[i]] = !!(b & (1 << i));
     for (let i = 0; i < 3; i++) { u.v[i] = o16i() / 8; if (Math.abs(u.p[i]) > 1e7) bozuk = true; }
     u.yaw = o16() * 360 / 65536; if (u.yaw > 180) u.yaw -= 360;
@@ -205,14 +205,15 @@
   // ---------- olaylar ----------
   // Bilinen türlerin alan sırası bellidir (alan adı taşınmaz); bilinmeyen tür ya da farklı alanlar adlarıyla yazılır, böylece sim.js'e yeni olay eklenince ağ bozulmaz.
   const SEMA = [['inis', 'hiz', 'kim'], ['basla', 'kim'], ['adim', 'kim'], ['durbun', 'kademe', 'kim'], ['doldur', 'kim'], ['doldu', 'kim'], ['zipla', 'kim'], ['silah', 'silah', 'kim'],
-    ['ates', 'silah', 'bas', 'bit', 'n', 'hedef', 'bolge', 'hasar', 'oldu', 'mesafe', 'kim'],
+    ['ates', 'silah', 'bas', 'bit', 'n', 'hedef', 'bolge', 'hasar', 'oldu', 'mesafe', 'del', 'kim'],
     ['bicak', 'silah', 'sapla', 'hedef', 'bolge', 'hasar', 'oldu', 'arka', 'duvar', 'bit', 'kim'],
-    ['turBitti', 'kim', 'kazanan', 'neden', 'skor', 'verilen', 'isabet', 'can'], ['tur', 'kim', 'n', 'duzen'], ['macBitti', 'kim', 'kazanan', 'skor']];
+    ['turBitti', 'kim', 'kazanan', 'neden', 'skor', 'verilen', 'isabet', 'can'], ['tur', 'kim', 'n', 'duzen'], ['macBitti', 'kim', 'kazanan', 'skor'],
+    ['pim', 'silah', 'kim'], ['firlat', 'silah', 'bas', 'hiz', 'no', 'kim'], ['patla', 'silah', 'p', 'hasar', 'kor', 'olu', 'no', 'kim']];
   const SEMA_NO = {}; SEMA.forEach((s, i) => { SEMA_NO[s[0]] = i; });
   const SOZ = ['', 'kafa', 'govde', 'karin', 'bacak', 'olum', 'berabere', 'sure', 'tufek', 'hafif', 'nisanci', 'tabanca', 'karisik'];
   // değer: üst 4 bit tür, alt 4 bit küçük değer. 0: tam sayı -1..14 | 1: tam sayı | 2: kesirli (4 bayt) | 3: yanlış/doğru/null | 4: bilinen söz | 5: söz | 6: dizi
   function degerYaz(v, der) {
-    if (typeof v === 'number') { if (Number.isInteger(v) && Math.abs(v) < 1e9) { if (v >= -1 && v <= 14) y8(v + 1); else { y8(16); yz(v); } } else { y8(32); yf(isFinite(v) ? v : 0); } }
+    if (typeof v === 'number') { if (!Number.isInteger(v)) v = isFinite(v) ? Math.fround(v) : 0; if (Number.isInteger(v) && Math.abs(v) < 1e9) { if (v >= -1 && v <= 14) y8(v + 1); else { y8(16); yz(v); } } else { y8(32); yf(v); } }
     else if (typeof v === 'boolean') y8(48 | (v ? 1 : 0));
     else if (typeof v === 'string') { const i = SOZ.indexOf(v); if (i >= 0) y8(64 | i); else { y8(80); ys(v); } }
     else if (Array.isArray(v) && der < 3) { const n = Math.min(15, v.length); y8(96 | n); for (let i = 0; i < n; i++) degerYaz(v[i], der + 1); }
@@ -239,6 +240,7 @@
     y8(255); ys(String(e.t)); const L = ad.filter(a => a !== 't').slice(0, 30); y8(L.length);
     for (const a of L) { ys(a); degerYaz(e[a], 0); }
   }
+  const bombaMi = i => !!(SIM.SILAHLAR[i] && SIM.SILAHLAR[i].atma);
   const sayilar = (L, n) => Array.isArray(L) && (n === undefined || L.length === n) && L.every(Number.isFinite);
   // İki yazılışta da (sıralı, adlı) aynı denetim: istemcinin sayaçlara işlediği alanlar yerinde ve doğru türde olmalı. n: oyuncu sayısı
   function olayOku(n) {
@@ -248,6 +250,8 @@
     if (e.t === 'turBitti' || e.t === 'macBitti') for (const a of ['skor', 'can']) if (a in e && !sayilar(e[a])) bozuk = true;
     if (e.t === 'ates' && !(sayilar(e.bas, 3) && sayilar(e.bit, 3))) bozuk = true;
     if (e.t === 'macBitti' && !sayilar(e.skor, n)) bozuk = true;
+    if (e.t === 'firlat' && !(sayilar(e.bas, 3) && sayilar(e.hiz, 3) && Number.isInteger(e.no) && bombaMi(e.silah) && e.kim >= 0 && e.kim < n && e.hiz.every(v => Math.abs(v) < 5000))) bozuk = true;
+    if (e.t === 'patla' && !(sayilar(e.p, 3) && sayilar(e.hasar, n) && sayilar(e.kor, n) && sayilar(e.olu, n) && Number.isInteger(e.no) && bombaMi(e.silah) && e.kim >= 0 && e.kim < n)) bozuk = true;
     if ('silah' in e && !(Number.isInteger(e.silah) && e.silah >= 0 && e.silah < SIM.SILAHLAR.length)) bozuk = true;   // istemci silah tablosuna bununla bakar
     return e;
   }

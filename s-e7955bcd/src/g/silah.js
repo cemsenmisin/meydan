@@ -204,7 +204,9 @@ const TUTUS = {
   kurmaSol: { f: [0.1, -0.2, 0.97], a: [-0.2, -0.97, 0.1], p: P4(60, 72, 32), b: [10, 5, 5, 5] },
   kizak: { f: [0.15, -0.95, -0.25], a: [0, 0.2, -0.98], p: P4(60, 74, 34), b: [25, 10, 5, 5] },
   topuz: { f: [0.85, -0.1, 0.5], a: [0.2, 0.85, 0.5], p: P4(58, 70, 32), b: [20, 10, 5, 5] },
-  bos: { f: [0.6, -0.5, 0.6], a: [0, -0.6, 0.8], p: P4(25, 30, 15), b: [5, 0, 0, 0] }
+  bos: { f: [0.6, -0.5, 0.6], a: [0, -0.6, 0.8], p: P4(25, 30, 15), b: [5, 0, 0, 0] },
+  bomba: { f: [0.93, 0.02, 0.36], a: [0.04, 0.99, 0.1], p: P4(48, 62, 34), b: [30, 8, 8, 6] },
+  halka: { f: [0.25, -0.9, 0.36], a: [0.55, 0.1, -0.83], p: P4(58, 72, 36), b: [28, 14, 10, 8] }
 };
 const yum = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const ara = (t, a, b) => yum((t - a) / (b - a));                              // a..b arasında 0 → 1
@@ -233,7 +235,7 @@ function alevDokusu() {
 }
 
 // el: { no, takim, cek: 0..1 (1 = çekildi), doldur: 0..1 (0 = doldurmuyor), hiz: yatay hız, yerde, comel: 0..1, dusey: düşey hız,
-//       durbun: 0..1 (0,6 üstünde model gizlenir), tepme: [yaw, pitch] derece: kameranın göstermediği geri tepme (silah bu kadar döner) }
+//       pim: çekili pim (0 yok, 1 uzağa, 2 yakına, 3 ortaya); durbun: 0..1 (0,6 üstünde model gizlenir), tepme: [yaw, pitch] derece: kameranın göstermediği geri tepme (silah bu kadar döner) }
 export class Silahlar {
   constructor(elSahne, kolGltf, kolResim) {
     this.M = malzemeYap();
@@ -252,7 +254,7 @@ export class Silahlar {
     const kg = new THREE.CylinderGeometry(0.16, 0.16, 1, 8); kg.rotateZ(Math.PI / 2);
     this.kovanlar = []; for (let i = 0; i < 10; i++) { const k = new THREE.Mesh(kg, this.M.pirinc); k.visible = false; k.frustumCulled = false; this.kok.add(k); this.kovanlar.push({ ag: k, v: V(), w: V(), t: 9 }); }
     this.no = -1; this.deneme = null; this.mW = M4(); this.mP = M4();
-    this.d = { zaman: 0, bobFaz: 0, bob: 0, sx: 0, sy: 0, yaw: null, pitch: 0, geri: 0, geriV: 0, kalk: 0, kalkV: 0, yan: 0, don: 0, inis: 0, hava: 0, yerde: true, dusey: 0, sonAtis: 9, bicakT: 9, sapla: false, bos: 9, alevT: 0, kovanSira: 0, kovanBekle: -1, inT: 0, inW: 0, inKes: false };
+    this.d = { zaman: 0, bobFaz: 0, bob: 0, sx: 0, sy: 0, yaw: null, pitch: 0, geri: 0, geriV: 0, kalk: 0, kalkV: 0, yan: 0, don: 0, inis: 0, hava: 0, yerde: true, dusey: 0, sonAtis: 9, bicakT: 9, sapla: false, atT: 9, atW: 0, atAlt: 0, pimT: 0, pimW: 0, pimAlt: 0, bos: 9, alevT: 0, kovanSira: 0, kovanBekle: -1, inT: 0, inW: 0, inKes: false };
     this.mD = M4(); this.eD = new THREE.Euler();
     this.g = { sag: hedefYeni(), sol: hedefYeni(), k: hedefYeni(), dirsek: V(), omuz: V(), v: V(), v2: V() };
   }
@@ -279,7 +281,7 @@ export class Silahlar {
       this.dunyaGeo[no] = [...kume].map(([mat, L]) => ({ mat, geo: L.length > 1 ? mergeGeometries(L, false) : L[0] }));
     }
     const g = new THREE.Group(); g.userData.namlu = m.tanim.namlu.slice(); g.userData.onEl = m.tanim.sol ? m.tanim.sol.p.slice() : null;
-    for (const { mat, geo } of this.dunyaGeo[no]) { const ag = new THREE.Mesh(geo, mat); ag.castShadow = true; ag.receiveShadow = true; g.add(ag); }
+    for (const { mat, geo } of this.dunyaGeo[no]) { const ag = new THREE.Mesh(geo, mat); ag.castShadow = true; ag.receiveShadow = true; if (m.tanim.tur === 'bomba') ag.position.set(0.3, 0.5, -1.4); /* gövde avuca otursun: silahlarda başlangıç noktası kabzanın üstüdür */ g.add(ag); }
     return g;
   }
   // ---- olaylar (yerel oyuncu) ----
@@ -299,6 +301,9 @@ export class Silahlar {
   }
   bicakVur(sapla) { this.d.bicakT = 0; this.d.sapla = !!sapla; this.d.inW = 0; }
   bos() { this.d.bos = 0; }
+  // Bomba: pim çekildi (sol el halkayı çeker, sağ el gerilir) ve atıldı (kol savrulur, bomba elden çıkar).
+  pim() { const D = this.d; D.pimT = 0; D.inW = 0; D.atT = 9; }
+  firlat() { const D = this.d; D.atW = Math.max(0.35, D.pimW); D.atAlt = D.pimAlt; D.atT = 0; D.pimW = 0; D.inW = 0; }
   // Silah inceleme (F tuşu): süresi silahın türüne göre. Oyun zamanı tutar ve el.incele ile 0..1 ilerlemeyi verir; hareketin kendisi guncelle içindedir.
   inceleSure(no) { const tn = this.model[no] && this.model[no].tanim; return tn ? INCELE_SURE[tn.tur] || 3.4 : 0; }
   // Namlunun dünyadaki yeri: ekranda namlu ucunun göründüğü noktadan, dünya kamerasının önünde "uzak" kadar ilerideki nokta.
@@ -311,10 +316,10 @@ export class Silahlar {
   }
   guncelle(el, dt, kamera, elKamera, cz) {
     const D = this.d, G = this.g, no = el && el.no >= 0 && !((el.durbun || 0) > 0.6) ? el.no : -1;
-    D.zaman += dt; D.sonAtis += dt; D.bicakT += dt; D.bos += dt;
+    D.zaman += dt; D.sonAtis += dt; D.bicakT += dt; D.bos += dt; D.atT += dt;
     if (no !== this.no) {   // gizlenme (dürbün, ölüm) silah değişimi sayılmaz: dürbünlü atışın geri tepmesi dürbün kapanınca görünsün
       if (this.no >= 0) this.model[this.no].grup.visible = false; this.no = no;
-      if (no >= 0) { this.model[no].grup.visible = true; if (no !== this.sonNo) D.geri = D.geriV = D.kalk = D.kalkV = D.yan = D.don = D.inW = 0; this.sonNo = no; }
+      if (no >= 0) { this.model[no].grup.visible = true; if (no !== this.sonNo) { D.geri = D.geriV = D.kalk = D.kalkV = D.yan = D.don = D.inW = D.pimW = D.pimT = 0; D.atT = 9; } this.sonNo = no; }
     }
     this.kollar.kok.visible = no >= 0; this.alev.visible = false; this.isik.intensity = 0;
     for (const k of this.kovanlar) { if (k.t > 0.75) { k.ag.visible = false; continue; } k.t += dt; k.v.z -= 420 * dt; k.ag.position.addScaledVector(k.v, dt); k.ag.rotation.x += k.w.x * dt; k.ag.rotation.y += k.w.y * dt; k.ag.rotation.z += k.w.z * dt; }
@@ -334,9 +339,9 @@ export class Silahlar {
     D.yerde = el.yerde !== false; D.dusey = el.dusey || 0; D.inis *= Math.exp(-dt * 7); D.hava += ((D.yerde ? 0 : 1) - D.hava) * (1 - Math.exp(-dt * 8));
     const comel = el.comel || 0, nefes = Math.sin(D.zaman * 1.4);
     // ---- çekme ----
-    const hizli = tur === 'tabanca' || tur === 'bicak', esik = hizli ? 0.34 : 0.42, kalkis = 1 - ara(cek, 0, esik), otur = cek < 1 ? gd(cek, esik * 0.7, esik, esik + 0.02, esik + 0.24) : 0;   // otur: yükselişin sonunda küçük taşma, sonra yerine oturma
+    const hizli = tur === 'tabanca' || tur === 'bicak' || tur === 'bomba', esik = hizli ? 0.34 : 0.42, kalkis = Math.max(1 - ara(cek, 0, esik), tur === 'bomba' && D.atT > 0.44 ? 1 - ara(D.atT, 0.46, 0.8) : 0), otur = cek < 1 ? gd(cek, esik * 0.7, esik, esik + 0.02, esik + 0.24) : 0;   // otur: yükselişin sonunda küçük taşma, sonra yerine oturma
     // ---- silaha özel: doldurma, kurma, sürgü, bıçak ----
-    let roll = 0, pitch = 0, yaw = 0, ox = 0, oy = 0, oz = 0, sarjor = 0, sarjorGizli = false, surgu = 0, surguDon = 0, solSarjor = 0, solKurma = 0, solAsagi = 0, sagKurma = 0;
+    let roll = 0, pitch = 0, yaw = 0, ox = 0, oy = 0, oz = 0, sarjor = 0, sarjorGizli = false, surgu = 0, surguDon = 0, solSarjor = 0, solKurma = 0, solAsagi = 0, sagKurma = 0, halkaCek = 0;
     if (dol > 0 && tur !== 'bicak') {
       const t = dol;
       if (tur === 'tufek' || tur === 'hafif') {
@@ -367,6 +372,18 @@ export class Silahlar {
       if (D.sapla && t < 0.75) { const a = gd(t, 0, 0.13, 0.3, 0.62); ox += 9 * a; oz += 2.2 * a; oy += 2.6 * a; pitch -= 34 * a; yaw += 10 * a; ox -= 2.2 * gd(t, 0, 0.05, 0.06, 0.13); }
       else if (!D.sapla && t < 0.45) { const a = ara(t, 0, 0.2), geriDon = 1 - ara(t, 0.24, 0.45), b = a * geriDon, kurulma = gd(t, 0, 0.05, 0.06, 0.12); oy += (6.5 * a - 1.5 * kurulma) * geriDon; oz += (-1.4 * a + 0.8 * kurulma) * geriDon; ox += 3.2 * Math.sin(a * Math.PI) * geriDon; yaw += 42 * b - 12 * kurulma; roll += -55 * b; pitch -= 14 * b; }
     }
+    if (tur === 'bomba') {
+      // Pim: sol el halkaya gelir, sola çeker; sağ el uzun atışta geriye ve yukarı, kısa atışta aşağıya gerilir. Atış: kol öne savrulur, bomba ilk anda elden çıkar.
+      const p = el.pim || 0; if (p) D.pimT += dt; else D.pimT = 0;
+      D.pimW += ((p ? 1 : 0) - D.pimW) * (1 - Math.exp(-dt * (p ? 13 : 22))); D.pimAlt += ((p === 2 ? 1 : p === 3 ? 0.5 : 0) - D.pimAlt) * (1 - Math.exp(-dt * 14));
+      halkaCek = p ? gd(D.pimT, 0, 0.08, 0.2, 0.36) : 0;
+      const at = D.atT < 0.45, w = at ? D.atW : D.pimW, b = at ? D.atAlt : D.pimAlt, k = at ? ara(D.atT, 0, 0.12) : 0, dus = at ? ara(D.atT, 0.13, 0.4) : 0, kar = (u, a) => u + (a - u) * b, titre = w * (1 - k) * Math.sin(D.zaman * 31) * 0.05;
+      const sav = (ger, on) => ger * w * (1 - k) + on * k;
+      ox += sav(kar(-5.4, -3.4), kar(8, 6.5)) - 6 * dus; oy += sav(kar(-1.4, -0.6), kar(2.6, 1.6)) + titre; oz += sav(kar(3.3, -2.3), kar(1.8, 2.2)) - 16 * dus; pitch += sav(kar(26, -24), kar(-42, 26)); roll += sav(kar(-14, 6), kar(12, 0)); yaw += sav(kar(6, 0), kar(10, 4));
+      md.grup.visible = !(at && D.atT > 0.035);
+      if (md.parca.halka) md.parca.halka.visible = !at && !(p && D.pimT > 0.13);
+      if (md.parca.masa) md.parca.masa.visible = true;
+    }
     // ---- inceleme (F): önce silahın sol yanı, sonra sağ yanı ve üstü göze döner, sonra yerine oturur. Sol el silahı bırakır (bıçakta zaten boştur). ----
     { const inc = el.incele || 0; if (inc > 0) { D.inT = inc; D.inW = 1; } else if (D.inW > 0) { D.inW *= Math.exp(-dt * 18); if (D.inW < 0.004) D.inW = 0; }   // kesilince (doldurma, silah değişimi) duruş 0,15 saniyede toplanır
       if (D.inW > 0) {
@@ -392,13 +409,16 @@ export class Silahlar {
     hedefYaz(G.sag, sagTut, tn.sag.p, this.mW); if (sagTut === 'kabza') { G.sag.pr[0][1] += 10 * tetikCek; G.sag.pr[0][2] += 6 * tetikCek; }
     if (sagKurma > 0 && tn.kurma) { this.mP.multiplyMatrices(this.mW, md.parca.surgu.matrix); const e = tn.eksen.surgu, q = tn.kurma.p; hedefKar(G.sag, hedefYaz(G.k, tn.kurma.tur, [q[0] - e[0], q[1] - e[1], q[2] - e[2]], this.mP), sagKurma); }
     if (tur === 'bicak' && D.bos < 0) G.sag.p.z -= 0;
-    this.kollar.yerlestir('R', G.sag, tur === 'bicak' ? G.dirsek.set(4, -11.5, -9.5) : G.dirsek.set(-4 + ox * 0.3, -11, -19), G.omuz.set(-15, -9, -9));
+    this.kollar.yerlestir('R', G.sag, tur === 'bicak' ? G.dirsek.set(4, -11.5, -9.5) : tur === 'bomba' ? G.dirsek.set(1 + ox * 0.4, -12.5, -15 + oz * 0.4) : G.dirsek.set(-4 + ox * 0.3, -11, -19), G.omuz.set(-15, -9, -9));
     if (tn.sol) {
       hedefYaz(G.sol, tn.sol.tur, tn.sol.p, this.mW);
       if (solSarjor > 0 && tn.sarjorTut) { this.mP.multiplyMatrices(this.mW, md.parca.sarjor.matrix); const e = tn.eksen.sarjor, q = tn.sarjorTut.p; hedefKar(G.sol, hedefYaz(G.k, tn.sarjorTut.tur, [q[0] - e[0], q[1] - e[1], q[2] - e[2]], this.mP), solSarjor); }
       if (solKurma > 0 && tn.kurma && tn.kurma.el !== 'R') { this.mP.multiplyMatrices(this.mW, md.parca.surgu.matrix); const e = tn.eksen.surgu, q = tn.kurma.p; hedefKar(G.sol, hedefYaz(G.k, tn.kurma.tur, [q[0] - e[0], q[1] - e[1], q[2] - e[2]], this.mP), solKurma); }
       if (solAsagi > 0) { hedefYaz(G.k, 'bos', [6, 6, -16], KIMLIK); hedefKar(G.sol, G.k, solAsagi); }
-    } else hedefYaz(G.sol, 'bos', [2, 12, -26], KIMLIK);
+    } else {
+      hedefYaz(G.sol, 'bos', [2, 12, -26], KIMLIK);
+      if (halkaCek > 0) { const h = tn.halkaYer; hedefKar(G.sol, hedefYaz(G.k, 'halka', [h[0], h[1] + 0.7 + 5 * ara(D.pimT, 0.1, 0.26), h[2]], this.mW), halkaCek); }
+    }
     this.kollar.yerlestir('L', G.sol, hizli ? G.dirsek.set(-2, 4, -22) : G.dirsek.set(4, 1, -22), G.omuz.set(-15, 8, -10));   // sol dirsek aşağıda: ön kol ekrana alt kenardan, silahın altından girer
     if (this.deneme) { if (!this.denemeVardi) this.denemeFov = elKamera.fov; const q = this.deneme, c = p => [-p[1], p[2], -p[0]]; elKamera.up.set(0, 1, 0); elKamera.position.set(...c(q.poz)); elKamera.lookAt(...c(q.hedef)); if (q.fov) { elKamera.fov = q.fov; elKamera.updateProjectionMatrix(); } this.denemeVardi = true; }
     else if (this.denemeVardi) { this.denemeVardi = false; elKamera.position.set(0, 0, 0); elKamera.quaternion.identity(); elKamera.fov = this.denemeFov || 62; elKamera.updateProjectionMatrix(); }
@@ -407,11 +427,12 @@ export class Silahlar {
 const SIFIR = [0, 0], KIMLIK = new THREE.Matrix4();
 // İnceleme hareketi (özgün koreografi). z: [a yükseliş sonu, a iniş başı, a iniş sonu, b yükseliş başı, b yükseliş sonu, b iniş başı, b iniş sonu] (0..1 ilerleme);
 // a ve b: [yuvarlanma, yunuslama, sapma (derece), ileri, sola, yukarı (inç)]; sal: elde hafif oynatma (derece).
-const INCELE_SURE = { tufek: 3.6, hafif: 3.6, tabanca: 3.0, nisanci: 3.9, bicak: 2.8 };
+const INCELE_SURE = { tufek: 3.6, hafif: 3.6, tabanca: 3.0, nisanci: 3.9, bicak: 2.8, bomba: 2.6 };
 const INCELE = {
   tufek:   { z: [0.13, 0.40, 0.52, 0.42, 0.56, 0.80, 0.97], a: [58, 12, 34, -2.4, 5.2, 2.6], b: [-52, 30, 10, -3.4, 3.6, 4.4], sal: 2.6 },
   hafif:   { z: [0.13, 0.40, 0.52, 0.42, 0.56, 0.80, 0.97], a: [60, 12, 34, -2.2, 5.0, 2.6], b: [-54, 30, 10, -3.2, 3.6, 4.4], sal: 2.8 },
   nisanci: { z: [0.14, 0.42, 0.54, 0.44, 0.58, 0.81, 0.97], a: [46, 10, 28, -2.0, 4.6, 2.2], b: [-40, 24, 8, -3.0, 3.2, 3.8], sal: 1.8 },
   tabanca: { z: [0.14, 0.42, 0.54, 0.44, 0.58, 0.80, 0.97], a: [72, 8, 30, -1.5, 4.2, 2.2], b: [-64, 24, 6, -2.0, 3.0, 3.4], sal: 3.4 },
-  bicak:   { z: [0.16, 0.44, 0.56, 0.46, 0.60, 0.80, 0.97], a: [80, -18, 22, -1.0, 5.0, 4.5], b: [-70, -10, 8, -1.0, 4.0, 5.0], sal: 3.0 }
+  bicak:   { z: [0.16, 0.44, 0.56, 0.46, 0.60, 0.80, 0.97], a: [80, -18, 22, -1.0, 5.0, 4.5], b: [-70, -10, 8, -1.0, 4.0, 5.0], sal: 3.0 },
+  bomba:   { z: [0.16, 0.44, 0.56, 0.46, 0.60, 0.80, 0.97], a: [30, 12, 46, -1.0, 4.2, 2.6], b: [-34, 18, -40, -1.0, 3.4, 3.0], sal: 3.0 }
 };

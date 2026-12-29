@@ -85,7 +85,10 @@
       const ack = q.ackOlay + p.olayTaban; if (ack > p.ackOlay && ack <= olayNo) p.ackOlay = ack;
     }
 
-    const kenarsiz = k => { k.atesBas = k.zipla = k.doldur = k.durbun = false; k.silah = -1; k.aci = null; return k; };
+    // Bıçakta ve bombada sağ tık basılı tutulan bir tuştur (dürbünde tek basış): komut gelmeyince bırakılmış sayılmaz, yoksa bomba erken atılırdı.
+    const tutmali = p => { const s = SIM.SILAHLAR[m.o[p.i].silah]; return !!(s.yakin || s.atma); };
+    // Bunnyhop kuralında zıplama da basılı tutulan bir tuştur: gecikmiş komutun yerine sayılan komut onu bırakmaz, yoksa sekiş bir tik gecikir ve konuğun ekranı düzeltilirdi.
+    const kenarsiz = (k, tut) => { k.atesBas = k.doldur = false; if (!(S.A && S.A.otoZipla > 0)) k.zipla = false; if (!tut) k.durbun = false; k.silah = -1; k.aci = null; return k; };
 
     // k komutunun görüntü anı bu tikten en çok kaç tik geride olabilir (ölçülen gecikmeye göre)
     const enGeri = (p, k) => p.ping / TIK_MS + S.anlikAdim + 2.2 * p.jit + (oda.tik - k.varis) + S.geriPay;
@@ -93,12 +96,12 @@
 
     // Bu tikin komutunu p.k içine koyar.
     function sec1(p) {
-      const k = p.k, bekleyen = Math.max(0, p.enYeni - p.son);
+      const k = p.k, bekleyen = Math.max(0, p.enYeni - p.son), tut = tutmali(p);
       if (!bekleyen) {
-        kenarsiz(k);
+        kenarsiz(k, tut);
         if (!p.basladi) return;
         p.ac++; p.ustUste++;
-        if (p.ustUste > S.acMaks) { k.ileri = k.yan = 0; k.ates = false; }
+        if (p.ustUste > S.acMaks) { k.ileri = k.yan = 0; k.zipla = false; if (!m.o[p.i].pim) k.ates = k.durbun = false; }   // bağlantı kesikken pimi çekili bomba elde kalır
         else if (k.gorT >= 0) { k.gorT++; k.varis++; }   // görüntü zamanı da akar
         p.gor = gorSinirla(p, k);
         return;
@@ -110,9 +113,9 @@
       for (; adet > 0; adet--) {
         const s = ++p.son, q = p.kuyruk[s & 127];
         if (q && q.sira === s) { Object.assign(k, q); p.kuyruk[s & 127] = null; }
-        else { p.kayipKomut++; kenarsiz(k); if (k.gorT >= 0) { k.gorT++; k.varis++; } }   // bütün kopyaları kaybolmuş: yerine bir önceki komut sayılır, sıra kaymaz
+        else { p.kayipKomut++; kenarsiz(k, tut); if (k.gorT >= 0) { k.gorT++; k.varis++; } }   // bütün kopyaları kaybolmuş: yerine bir önceki komut sayılır, sıra kaymaz
         if (k.atesBas) { atesBas = true; aci = k.aci || [k.yaw, k.pitch]; gor = gorSinirla(p, k); }   // birleştirmede tıklama kendi bakışıyla ve kendi görüntü anıyla kalır
-        zipla = zipla || k.zipla; doldur = doldur || k.doldur; durbun = durbun !== k.durbun; if (k.silah >= 0) silah = k.silah;   // iki dürbün basışı birbirini götürür
+        zipla = zipla || k.zipla; doldur = doldur || k.doldur; durbun = tut ? durbun || k.durbun : durbun !== k.durbun; if (k.silah >= 0) silah = k.silah;   // iki dürbün basışı birbirini götürür; basılı tutulan sağ tık (bıçak, bomba) birleşir
       }
       k.zipla = zipla; k.atesBas = atesBas; k.aci = aci; k.doldur = doldur; k.durbun = durbun; k.silah = silah;
       p.gor = atesBas ? gor : gorSinirla(p, k);

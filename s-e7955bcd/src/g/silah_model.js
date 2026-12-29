@@ -162,6 +162,9 @@ const KAPLAMA = {
   polimer: [0x1b1b1d, 0.72, 0, 0x2b2b2e, 0.56, 0],
   polimerYesil: [0x393e2f, 0.74, 0, 0x4c5140, 0.6, 0],
   lastik: [0x0d0d0e, 0.9, 0, 0x161617, 0.84, 0],
+  dokum: [0x3a4635, 0.62, 0.1, 0x77796f, 0.45, 0.75],           // el bombası: boyalı döküm gövde
+  gaz: [0x6a746f, 0.55, 0.12, 0x9fa3a0, 0.42, 0.7],             // sis bombası: boyalı sac kutu
+  bantAcik: [0xd9dee3, 0.5, 0, 0xb7bcc0, 0.5, 0.1], bantTuruncu: [0xe07a2c, 0.52, 0, 0xb9662a, 0.5, 0.1], bantSari: [0xe0b93c, 0.52, 0, 0xb8983a, 0.5, 0.1],   // tür bantları
 };
 const SUTUN = Object.keys(KAPLAMA);
 function paletYap() {
@@ -459,7 +462,45 @@ function bicak() {   // bıçak: x ileri (uç), kesici kenar aşağıda
   return { ad: 'bicak', tur: 'bicak', kisim: { govde: g }, eksen: {}, namlu: [9.5, 0, 0.2], kovan: null, sag: { p: [0, -0.28, 0], tur: 'yumruk' }, sol: null, durus: { p: [19.5, -8.6, -10.0], yaw: 14, pitch: 55, roll: -12 } };
 }
 
-export const TANIMLAR = [balyoz, tokmak, kartal, ari, mizrak, igne, bicak];   // sıra SIM.SILAHLAR ile aynı
+// ---------- bombalar ----------
+// Gövde dik durur (z yukarı), maşa arkada (başparmağın altında), halka solda. zu: gövdenin üstü; r: maşanın yaslandığı yarıçap; za: maşanın alt ucu.
+function bombaUstu(zu, r, za) {
+  const g = [], t = zu + 0.98;
+  g.push(['celik', tornaE([[zu - 0.05, 0], [zu - 0.05, 0.62], [zu + 0.14, 0.62], [zu + 0.2, 0.5], [zu + 0.62, 0.5], [zu + 0.7, 0.4], [zu + 0.94, 0.4], [zu + 0.98, 0.34], [zu + 0.98, 0]], 'z', 0, 0, 0, 20)]);   // ateşleme başlığı
+  g.push(['fosfat', boruY(-0.5, 0.62, 0.075, 0.02, zu + 0.42, 10)]);                                                                                                                  // pim
+  const masa = [['celikAcik', profil([[0.42, t + 0.09, 0.05], [-r * 0.72, t + 0.09, 0.4], [-r - 0.27, t - 0.62, 0.5], [-r - 0.2, za, 0.05], [-r - 0.1, za, 0.05], [-r - 0.17, t - 0.62, 0.4], [-r * 0.7, t, 0.3], [0.42, t, 0.05]], 0.62, 0.025)]];
+  masa.push(['fosfat', kutu(-0.16, 0.2, -0.22, 0.22, t - 0.1, t + 0.14, 0.03)]);
+  const h = [['celikAcik', halka(0.02, 0.62 + 0.52, zu + 0.36, 0.52, 0.055, 'x')], ['celikAcik', halka(0.02, 0.66, zu + 0.42, 0.1, 0.045, 'x')]];
+  return { govde: g, masa, halka: h };
+}
+const bombaTanim = (ad, u, g, r, zu) => ({ ad, tur: 'bomba', kisim: { govde: u.govde.concat(g), masa: u.masa, halka: u.halka }, eksen: { masa: [0, 0, 0], halka: [0, 0, 0] }, halkaYer: [0.02, 1.14, zu + 0.36], namlu: [0, 0, zu], kovan: null,
+  sag: { p: [-0.05, -(r - 0.42), -0.35], tur: 'bomba' }, sol: null, durus: { p: [18.5, -7.4, -5.7], yaw: 24, pitch: 6, roll: -10 } });
+function cakar() {   // ışık bombası: delikli ince boru, açık renk bilezikler
+  const g = [], r = 0.92, z0 = -2.3, z1 = 2.1;
+  g.push(['celik', tornaE([[z0, 0], [z0, 0.78], [z0 + 0.1, r + 0.12], [z0 + 0.62, r + 0.12], [z0 + 0.7, r], [z1 - 0.7, r], [z1 - 0.62, r + 0.12], [z1 - 0.12, r + 0.12], [z1, 0.8], [z1, 0]], 'z', 0, 0, 0, 28)]);
+  for (const z of [z0 + 0.98, z1 - 0.98]) g.push(['bantAcik', tornaE([[z - 0.14, r], [z - 0.14, r + 0.035], [z + 0.14, r + 0.035], [z + 0.14, r]], 'z', 0, 0, 0, 28)]);
+  for (let s = 0; s < 3; s++) for (let i = 0; i < 8; i++) { const a = (i + (s & 1) * 0.5) * Math.PI / 4, q = boruY(0, 0.07, 0.17, 0, 0, 12); q.translate(0, r - 0.03, 0); q.rotateZ(a); q.translate(0, 0, -0.78 + s * 0.68); g.push(['koyu', q]); }   // üç sıra gaz deliği
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, q = kutu(-0.2, 0.2, 0.86, 1.09, z0 + 0.16, z0 + 0.56, 0.03); q.rotateZ(a); g.push(['fosfat', q]); }   // alt bilezikte altı düz yüz
+  return bombaTanim('cakar', bombaUstu(z1, r + 0.1, -0.7), g, r, z1);
+}
+function duman() {   // sis bombası: geniş sac kutu, turuncu bant, üstte gaz delikleri
+  const g = [], r = 1.14, z0 = -2.45, z1 = 2.0;
+  g.push(['gaz', tornaE([[z0, 0], [z0, r - 0.12], [z0 + 0.06, r + 0.06], [z0 + 0.2, r + 0.06], [z0 + 0.26, r], [z1 - 0.3, r], [z1 - 0.24, r + 0.05], [z1 - 0.1, r + 0.05], [z1 - 0.02, r - 0.1], [z1, 0.7], [z1, 0]], 'z', 0, 0, 0, 30)]);
+  g.push(['bantTuruncu', tornaE([[-0.15, r], [-0.15, r + 0.03], [0.75, r + 0.03], [0.75, r]], 'z', 0, 0, 0, 30)]);
+  g.push(['bantAcik', tornaE([[-0.55, r], [-0.55, r + 0.028], [-0.38, r + 0.028], [-0.38, r]], 'z', 0, 0, 0, 30)]);
+  for (let i = 0; i < 4; i++) { const a = (i + 0.5) * Math.PI / 2; g.push(['koyu', boruZ(z1 - 0.05, z1 + 0.012, 0.13, Math.cos(a) * 0.86, Math.sin(a) * 0.86, 12)]); }
+  return bombaTanim('duman', bombaUstu(z1, r + 0.02, -0.9), g, r, z1);
+}
+function gulle() {   // el bombası: yivli yuvarlak gövde, sarı bant
+  const g = [], R = 1.28, P = [], n = 22;
+  for (let i = 0; i <= n; i++) { const f = -Math.PI / 2 + Math.PI * i / n, z = Math.sin(f) * R * 1.12, yiv = Math.abs(((i + 1) % 5) - 2) === 2 ? 0.05 : 0; P.push([z, Math.max(0, Math.cos(f) * R - (i > 2 && i < n - 2 ? yiv : 0))]); }
+  g.push(['dokum', tornaE(P, 'z', 0, 0, 0, 30)]);
+  g.push(['bantSari', tornaE([[0.52, R * 0.925], [0.52, R * 0.945], [0.74, R * 0.875], [0.74, R * 0.85]], 'z', 0, 0, 0, 30)]);
+  g.push(['celik', tornaE([[1.22, 0.3], [1.22, 0.72], [1.4, 0.72], [1.4, 0.3]], 'z', 0, 0, 0, 20)]);
+  return bombaTanim('gulle', bombaUstu(1.36, R - 0.02, -0.75), g, R - 0.12, 1.36);
+}
+
+export const TANIMLAR = [balyoz, tokmak, kartal, ari, mizrak, igne, bicak, cakar, duman, gulle];   // sıra SIM.SILAHLAR ile aynı
 
 // Parça listesinden ağlar: her parçanın normalleri ve doku koordinatları kurulur, malzemeye göre birleştirilir. ev: dönme noktası (geometri ona göre kaydırılır).
 export function parcaKur(liste, M, ev) {

@@ -56,7 +56,7 @@ const YURU_HIZ = 44, KOS_HIZ = 210, COMEL_HIZ = 28;   // kliplerin yere göre do
 // Sağ el ile silahın ilişkisi Pistol_Aim_Neutral duruşundan ölçüldü (manken uzayı, silah ileri bakarken)
 const KABZA = new V3(0.9, 2.2, 2.8);          // bilekten kabza üstüne
 const SOL_TABANCA = new V3(2.3, -4.5, -4.4);  // kabza üstünden sol bileğe (tabanca)
-const SINIF = ['tufek', 'tabanca', 'tufek', 'tufek', 'tufek', 'tabanca', 'bicak'];
+const SINIF = ['tufek', 'tabanca', 'tufek', 'tufek', 'tufek', 'tabanca', 'bicak', 'bomba', 'bomba', 'bomba'];
 const ON_EL = [10, 0, -0.6];
 const RENK = [
   // 0.7: mavi takım ve kırmızı takım. Üst (gömlek, kollar) doygun takım rengi, pantolon koyu nötr, yelek ve teçhizat koyu, kask takım renginde.
@@ -282,7 +282,7 @@ export class Kisiler {
   }
   _sifirla(s, o) {
     s.yeni = false; s.hiz = 0; s.twist = 0; s.geri = false; s.hava = o.yerde ? 0 : 1; s.havaT = 0; s.inis = 0; s.comel = o.comel || 0; s.donus = false; s.yaw = o.yaw; s.tepme = 0; s.bicakT = -1; s.doldurW = 0;
-    s.bacakW = 0; s.zaman = 0; s.vurT = -1; s.olW = 0; s.olT = 0; s.olBekle = 0; s.dustu = false;
+    s.bacakW = 0; s.zaman = 0; s.vurT = -1; s.pimW = 0; s.pimAlt = 0; s.atT = 0; s.olW = 0; s.olT = 0; s.olBekle = 0; s.dustu = false;
   }
 
   // ---------- her kare ----------
@@ -371,7 +371,11 @@ export class Kisiler {
     const kn = kutupV, tepAci = s.tepme * (sinif === 'tabanca' ? 5 : 2.6); qSilah.setFromAxisAngle(EX, -(pitch + tepAci) * DER);
     if (sinif === 'tufek') pSilah.copy(P[b.kolR]).add(a1.set(2.2, 1.2, 2.6)).add(a1.set(0, 0, s.dipcik - s.tepme * 1.5).applyQuaternion(qSilah));
     else if (sinif === 'tabanca') pSilah.copy(P[b.boyun]).add(a1.set(-1.6, -1.2, 1.5)).add(a1.set(0, 0.8, 15 - s.tepme * 1.2).applyQuaternion(qSilah));
-    else pSilah.copy(P[b.boyun]).add(a1.set(-7, -7, 1)).add(a1.set(0, 0, 11).applyQuaternion(qSilah));
+    else {   // bıçak ve bomba. Pimi çekili bomba: kol geriye ve yukarı gerilir (yakına atışta aşağıda durur); rakip bundan anlar
+      s.pimW = yaklas(s.pimW, sinif === 'bomba' && o.pim && !olu ? 1 : 0, 15, dt); s.pimAlt = yaklas(s.pimAlt, o.pim === 2 ? 1 : 0, 15, dt); const w = s.pimW, a = s.pimAlt;
+      pSilah.copy(P[b.boyun]).add(a1.set(-7 - 3 * w, -7 + w * (12 - 19 * a), 1 - w * (4 - 3 * a))).add(a1.set(0, 0, 11 - 9 * w).applyQuaternion(qSilah));
+    }
+    if (s.atT > 0) s.atT -= dt; if (s.silah && sinif === 'bomba') s.silah.visible = !(s.atT > 0) && !olu;   // atılan bomba, silah değişene kadar elde görünmez
     const wk = Math.max(wd, wb);
     if (wk > 0) { q2.copy(this.qElR).invert().premultiply(Q[b.elR]); a2.copy(KABZA).applyQuaternion(q2).add(P[b.elR]); qSilah.slerp(q2, wk); pSilah.lerp(a2, wk); }
     // sağ el kabzada
@@ -431,6 +435,7 @@ export class Kisiler {
     else if (olay === 'vurul') { const kafa = ek && ek.bolge === 'kafa', bacak = ek && ek.bolge === 'bacak'; s.vurKlip = kafa ? this.k.Hit_Head : this.k.Hit_Chest; s.vurT = 0; s.vurW = bacak ? 0.35 : 1; if (bacak) s.bacakW = 1; }
     else if (olay === 'ol') s.olBekle = 0.25;   // canli = false bir iki kare geç gelebilir
     else if (olay === 'bicak') s.bicakT = 0;
+    else if (olay === 'firlat') { s.bicakT = 0; s.atT = 0.55; s.pimW = 0; }
     else if (olay === 'inis') s.inis = 1;
     else if (olay === 'zipla') { s.havaT = Math.max(s.havaT, 0.07); s.inis = 0; }
     // 'doldur': duruş, girdideki doldur ilerlemesini izler

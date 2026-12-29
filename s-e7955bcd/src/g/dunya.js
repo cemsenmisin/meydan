@@ -2,6 +2,7 @@
 // Görüntü çarpışmayı değiştirmez: her parça kendi kutusunun içinde kalır (yalnız duvar süsleri birkaç birim taşar).
 // Eksenler oyunla aynıdır: x doğu, y kuzey, z yukarı. 1 birim yaklaşık 2,54 cm.
 import * as THREE from 'three';
+import { yapilar } from './yapi.js';
 
 export const DOKU_ADLARI = ['siva_beyaz', 'siva_sari', 'tas_duvar', 'cakil', 'kum', 'kaldirim', 'tahta', 'pas', 'kiremit', 'saman', 'cuval'];
 // bir doku tekrarının dünyadaki boyu (birim)
@@ -196,12 +197,14 @@ function malzemeler(D, G) {
   return ad => {
     let m = h.get(ad); if (m) return m;
     if (ad === 'cam') m = new THREE.MeshStandardMaterial({ color: 0x0b1016, roughness: 0.12, metalness: 0, envMapIntensity: 1.4, vertexColors: true });
+    else if (ad === 'su') m = new THREE.MeshStandardMaterial({ color: 0x3f8f96, roughness: 0.07, metalness: 0.05, envMapIntensity: 1.1, vertexColors: true });
     else if (ad === 'boya') m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     else if (ad === 'demir') m = new THREE.MeshStandardMaterial({ map: D.pas.renk, normalMap: D.pas.normal, roughnessMap: D.pas.arm, metalnessMap: D.pas.arm, metalness: 1, roughness: 1, vertexColors: true });
     else if (ad === 'tahta') m = std('tahta', [26, 0.72]);
     else if (ad === 'saman') m = std('saman', [20, 0.7], { normalScale: new THREE.Vector2(1.4, 1.4) });
     else if (ad === 'tas_duvar') m = std('tas_duvar', [30, 0.74], { normalScale: new THREE.Vector2(1.25, 1.25) });
     else if (ad === 'kiremit') m = std('kiremit', [0.01, 1]);
+    else if (ad === 'kaldirim') m = std('kaldirim', [58, 0.66], { aoMap: null });   // bu dokunun ortam kapanması kanalı boştur (0): kullanılırsa gölgedeki taş simsiyah olur
     else m = std(ad, [58, 0.66]);
     m = pisir(m, m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile ? 'duz' : 'kat'); h.set(ad, m); return m;
   };
@@ -210,6 +213,8 @@ function malzemeler(D, G) {
 // ---------- parça kurucular ----------
 const KESME = [1.42, 1.5, 2.2], KESME_K = [1.12, 1.18, 1.7], DEMIR = [0.3, 0.29, 0.28], YESIL = [0.42, 1.2, 0.5], AHSAP = [0.95, 0.82, 0.68];   // kesme taş 'kum' dokusuyla, yeşillik ve bez 'cuval' dokusuyla boyanır
 const SIVALAR = [['siva_beyaz', [1, 1, 1]], ['siva_sari', [1.75, 1.5, 1.05]], ['siva_beyaz', [1.0, 0.9, 0.74]], ['siva_beyaz', [0.74, 0.84, 0.94]], ['siva_sari', [2.2, 1.45, 1.0]], ['siva_beyaz', [0.98, 0.78, 0.68]], ['siva_beyaz', [0.86, 0.9, 0.78]]];
+// Çatılarda oynanan arenada ev yüzleri tam rakibin arkasına düşer: turuncu, koyu sarı ve mavi sıva aynı renkli oyuncuyu saklar, orada yalnız açık sıvalar kullanılır (ölçüm: arac/gorunur.js)
+const SIVA_ACIK = [0, 2, 6, 5].map(i => SIVALAR[i]);
 const BOYALAR = [[0.75, 1.55, 1.95], [0.95, 1.6, 1.15], [1.9, 1.25, 0.8], [0.85, 1.25, 1.9], [1.7, 0.62, 0.5], [1.9, 1.7, 1.2]];
 const CICEK = [[2.5, 0.4, 0.45], [2.4, 2.9, 5.0], [1.7, 0.55, 2.6], [2.6, 2.3, 0.45]];
 
@@ -285,8 +290,8 @@ function kuyu(Y, a, b, r) {
 }
 // Boyalı tahta perde (uzun ince engeller): dikmeler arasında yatay tahtalar, dikmelerde demir kuşak.
 function tahtaPerde(Y, a, b, r, boya) {
-  const e = (b[0] - a[0]) >= (b[1] - a[1]) ? 0 : 1, o = 1 - e, L = b[e] - a[e], n = Math.max(1, Math.round(L / 70)), g = [0.5 + boya[0] * 0.6, 0.5 + boya[1] * 0.6, 0.5 + boya[2] * 0.6];
-  for (let i = 0; i <= n; i++) { const p = [0, 0, a[2]], q = [0, 0, b[2]]; p[e] = a[e] + (L - 7) * i / n; q[e] = p[e] + 7; p[o] = a[o]; q[o] = b[o]; Y.kutu('tahta', p, q, [0.6, 0.56, 0.5], 31, r() * 9);
+  const e = (b[0] - a[0]) >= (b[1] - a[1]) ? 0 : 1, o = 1 - e, L = b[e] - a[e], n = Math.max(1, Math.round(L / 70)), g = [1.9 + boya[0] * 3.2, 1.9 + boya[1] * 3.2, 1.9 + boya[2] * 3.2];   // ahşap dokusu çok koyudur (yansıtma 0,06): boyalı tahtanın gölgede siyaha düşmemesi için çarpan yüksek tutulur
+  for (let i = 0; i <= n; i++) { const p = [0, 0, a[2]], q = [0, 0, b[2]]; p[e] = a[e] + (L - 7) * i / n; q[e] = p[e] + 7; p[o] = a[o]; q[o] = b[o]; Y.kutu('tahta', p, q, [2.25, 1.95, 1.55], 31, r() * 9);
     for (const f of [0.22, 0.78]) { const z = a[2] + (b[2] - a[2]) * f; Y.kutu('demir', [p[0] - 0.2, p[1] - 0.2, z], [q[0] + 0.2, q[1] + 0.2, z + 2.2], DEMIR, 15); } }
   const sira = Math.max(2, Math.round((b[2] - a[2]) / 8)), sh = (b[2] - a[2] - 3) / sira;
   for (let j = 0; j < sira; j++) { const p = [0, 0, a[2] + 1.5 + j * sh + 0.35], q = [0, 0, a[2] + 1.5 + (j + 1) * sh - 0.35]; p[e] = a[e] + 1; q[e] = b[e] - 1; p[o] = a[o] + 3 + r() * 0.5; q[o] = b[o] - 3 - r() * 0.5; Y.kutu('tahta', p, q, ton(r, g, 0.24), 31, r() * 9); }
@@ -389,9 +394,9 @@ function disDuvar(Y, a, b, r, P, sira) {
   let onSiva = -1, onYuk = e === 1, lamba = null;
   for (let i = 0; i < n; i++) {
     const h0 = sinir[i], h1 = sinir[i + 1], W = h1 - h0, mid = (h0 + h1) / 2, uc = i === 0 || i === n - 1, yuk = uc ? e === 0 : !onYuk || r() < 0.25; onYuk = yuk;   // köşelerde: kuzey-güney duvarının evi yüksek, doğu-batınınki alçak
-    let si = Math.floor(r() * SIVALAR.length); if (si === onSiva) si = (si + 1) % SIVALAR.length; onSiva = si;
-    const [siva, sr] = SIVALAR[si], boya = BOYALAR[Math.floor(r() * BOYALAR.length)], koyu = [boya[0] * 0.55, boya[1] * 0.55, boya[2] * 0.55];
-    const cum = r() < 0.55 ? 8 : 0, H = yuk ? ust + 50 + r() * 34 : ust + 2 + r() * 12, zk1 = 122 + r() * 8, zp = 24 + r() * 10, kay = sira * 0.31 + i * 0.17, ov = Math.min(30, 36.5 - cum);
+    const SL = P.yakin ? SIVA_ACIK : SIVALAR; let si = Math.floor(r() * SL.length); if (si === onSiva) si = (si + 1) % SL.length; onSiva = si;
+    const [siva, sr] = SL[si], boya = BOYALAR[Math.floor(r() * BOYALAR.length)], koyu = [boya[0] * 0.55, boya[1] * 0.55, boya[2] * 0.55];
+    const cum = r() < 0.55 && !P.yakin ? 8 : 0, H = yuk ? ust + 50 + r() * 34 : ust + 2 + r() * 12, zk1 = 122 + r() * 8, zp = 24 + r() * 10, kay = sira * 0.31 + i * 0.17, ov = Math.min(30, 36.5 - cum);
     const cati = yuk ? (W < 290 && r() < 0.45 ? 'kalkan' : 'sacak') : (r() < 0.3 ? 'dam' : W < 290 && r() < 0.25 ? 'kalkan' : 'sacak'), Ht = H + (cati === 'sacak' ? 10.5 : 0);
     const x0 = e === 0 && i === 0 ? h0 - 32 : h0, x1 = e === 0 && i === n - 1 ? h1 + 32 : h1, xm = (x0 + x1) / 2;   // köşe evi duvar kalınlığını da örter
     // gövde: alt katta sıva çarpışma yüzündedir; taş etek, etek silmesi, köşe taşları
@@ -412,7 +417,7 @@ function disDuvar(Y, a, b, r, P, sira) {
     // üst kat pencereleri; yüksek evde ikinci sıra ve ortada cumba ya da balkon
     const nu = Math.max(1, Math.floor(W / 84)), uw = W / nu, zs = zk1 + 28, wh = 52, ww = 15, acik1 = [], acik2 = [], oz = yuk ? ['cumba', 'balkon', 'pencere'][Math.floor(r() * 3)] : '';
     for (let j = 0; j < nu; j++) {
-      const m = h0 + uw * (j + 0.5); acik1.push([m - ww, m + ww]); pencere(C, r, m, zs, ww, wh, 0.4, cum, 12, boya, koyu, { tas: !cum, kepenk: 1, cicek: r() < 0.3 });
+      const m = h0 + uw * (j + 0.5); acik1.push([m - ww, m + ww]); pencere(C, r, m, zs, ww, wh, 0.4, cum, P.yakin ? 5 : 12, boya, koyu, { tas: !cum, kepenk: 1, cicek: r() < 0.3 });
       if (yuk) { if (oz !== 'pencere' && Math.abs(m - mid) < 62) continue; acik2.push([m - ww, m + ww]); pencere(C, r, m, 262, ww, 48, 0.4, cum, 40, boya, koyu, { tas: !cum, kepenk: 1, cicek: r() < 0.35 }); }
       else if (r() < 0.6) { K('cam', m - 7, m + 7, cum, cum + 0.4, 247, 259, BEYAZ, 4); K('kum', m - 9, m + 9, cum, cum + 2.5, 244, 247, KESME); K('kum', m - 9, m + 9, cum, cum + 2, 259, 262, KESME); }
     }
@@ -536,12 +541,13 @@ function arkaPlan(grup, P, malAl, isikBayt) {
 }
 // dunyaKur için ön hesap: dış duvarların iç yüzlerinden arenanın iç dikdörtgeni.
 function p3Hazirla(harita, R) {
-  const P = { ic: [-Infinity, -Infinity, Infinity, Infinity], duvar: [], saman: [], carsi: harita.ad === 'Çarşı' };
+  const P = { ic: [-Infinity, -Infinity, Infinity, Infinity], duvar: [], saman: [], carsi: harita.ad === 'Çarşı', yakin: !!harita.katli };   // yakin: oyuncu dış duvarın üst katına değebilir (damların üstü): orada da duvardan en çok 5 birim taşılır
   for (const k of harita.kutular) { if (!(k.g === 'dis' || (!k.g && k.renk === R.duvar && k.b[2] - k.a[2] >= 200))) continue; const o = (k.b[0] - k.a[0]) >= (k.b[1] - k.a[1]) ? 1 : 0; if ((k.a[o] + k.b[o]) / 2 < 0) P.ic[o] = Math.max(P.ic[o], k.b[o]); else P.ic[o + 2] = Math.min(P.ic[o + 2], k.a[o]); }
   return P;
 }
 
 // ---------- arena ----------
+const YAPI = yapilar({ ton, yerel, kapakTaslari, sivaDuvar, pencere, kapi, SIVA_ACIK, BOYALAR, KESME, KESME_K, DEMIR, AHSAP, BEYAZ });   // Burç, Han ve Dam'ın yapı parçaları (g/yapi.js)
 // Arenanın bütün durağan geometrisini toplar.  harita: HARITA modülünün verdiği nesne.  R: HARITA.R (renk adları).
 // esya(ad, x, y, z, olcek, aci): hazır model yerleştirir (ışık hesabı için çağrıldığında boştur; geometri ve örnek sırası iki durumda da aynıdır).
 function yiginKur(harita, R, esya) {
@@ -563,7 +569,8 @@ function yiginKur(harita, R, esya) {
       else if (k.renk === R.gri) g = 'tas';
       else g = Math.min(dx, dy) < 30 && Math.max(dx, dy) > 100 ? 'perde' : 'sandikBoyali';
     }
-    if (g === 'dis') disDuvar(Y, a, b, r, P3, dis++);
+    if (g === 'dis') (YAPI.dis[harita.tarz] || disDuvar)(Y, a, b, r, P3, dis++);
+    else if (YAPI.ic[g]) YAPI.ic[g](Y, k, r, P3);
     else if (g === 'duvar') sivaDuvar(Y, a, b, r, 'siva_beyaz');
     else if (g === 'tas') tasDuvar(Y, a, b, r, [1, 1, 1]);
     else if (g === 'tasKoyu') tasDuvar(Y, a, b, r, [0.62, 0.64, 0.68]);
@@ -590,18 +597,19 @@ function yiginKur(harita, R, esya) {
 // Işık hesabı (arac/isik.mjs) için: yalnız geometri, örnek noktaları ve engeller.
 export function dunyaYigini(harita, R) { return yiginKur(harita, R, () => {}); }
 
+const ZEMIN = { 'Çarşı': ['kaldirim', 'kum', [0.6, 0.82]], 'Burç': ['cakil', 'kum', [0.3, 0.56]], 'Han': ['kaldirim', 'cakil', [0.74, 0.92]], 'Dam': ['kaldirim', 'cakil', [0.46, 0.64]] };   // arenanın iki zemin dokusu ve karışım eşiği
 export const ISIK_IMZA = 0x3149594d, ISIK_BASLIK = 24;   // dosya: imza, örnek sayısı, özet (üçü de 32 bit), ölçek, açık gök parlaklığı (32 bit kayan), sonra örnek başına 3 bayt (karekök kodlu)
 // D: dokular.  G: gürültü dokusu.  M: yüklenmiş modeller { fici, ... } (THREE.Object3D).  isik: pişmiş ışık dosyası (ArrayBuffer) ya da null.
 export function dunyaKur(harita, R, D, G, M, isik) {
-  const grup = new THREE.Group(), malAl = malzemeler(D, G), harman = harita.ad === 'Harman', carsi = harita.ad === 'Çarşı';
-  const zm = pisir(carsi ? zeminMalzemesi(D, G, D.kaldirim, D.kum, null, [0, 0, 0], [0.6, 0.82]) : zeminMalzemesi(D, G, D.cakil, D.kum, harman ? D.kaldirim : null, [0, 0, 215], [0.4, 0.68]), !carsi && harman ? 'zeminC' : 'zemin');   // üç katmanlı zeminin gölgelendiricisi ayrıdır: anahtarı da ayrı
+  const grup = new THREE.Group(), malAl = malzemeler(D, G), harman = harita.ad === 'Harman', [za, zb, ze] = ZEMIN[harita.ad] || ['cakil', 'kum', [0.4, 0.68]];
+  const zm = pisir(zeminMalzemesi(D, G, D[za], D[zb], harman ? D.kaldirim : null, [0, 0, 215], ze), harman ? 'zeminC' : 'zemin');   // üç katmanlı zeminin gölgelendiricisi ayrıdır: anahtarı da ayrı
   const esya = (ad, x, y, z, olc, aci) => { const model = M && M[ad]; if (!model) return; const f = model.clone(); f.scale.setScalar(39.37 * olc); f.rotation.set(Math.PI / 2, aci, 0); f.position.set(x, y, z); f.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); grup.add(f); };
   const Y = yiginKur(harita, R, esya);
   // Pişmiş ışık dosyası bu geometriye aitse kullanılır; değilse (harita değişti, dosya eski) düz ortam ışığına dönülür.
   let veri = null;
   if (isik && isik.byteLength === ISIK_BASLIK + Y.os.length * 3) { const b = new DataView(isik); if (b.getUint32(0, true) === ISIK_IMZA && b.getUint32(4, true) === Y.os.length && b.getUint32(8, true) === Y.ozet()) { veri = new Uint8Array(isik, ISIK_BASLIK); ISIK.olcek.value = b.getFloat32(12, true) * DOLAYLI; ISIK.acik.value = b.getFloat32(16, true) * DOLAYLI; } }
   if (!veri) { ISIK.olcek.value = 2.6 * DOLAYLI; ISIK.acik.value = 2.2 * DOLAYLI; }
-  grup.userData.isik = !!veri; grup.userData.ornek = Y.os.length;
+  grup.userData.isik = !!veri; grup.userData.ornek = Y.os.length; grup.userData.engel = Y.engel;   // engel: çarpışma kutularından taşan parçalar (evlerin üst katları, saçaklar): sisin güneş payı için
   for (const ag of Y.aglar(ad => (ad === 'zemin' ? zm : malAl(ad)), veri)) grup.add(ag);
   // arka plan (duvarların ötesi): pişmiş ışığı yoktur; açık gök ışığının biraz altında, hafif mavi bir değer alır
   { const k = c => Math.round(255 * Math.sqrt(Math.min(1, ISIK.acik.value * 0.8 * c / ISIK.olcek.value))); arkaPlan(grup, Y.P3, malAl, veri ? [k(0.93), k(1), k(1.12)] : [255, 255, 255]); }

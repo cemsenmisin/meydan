@@ -41,8 +41,21 @@
     gorusHiz: 150,      // basamakta kameranın toparlanma hızı (birim/saniye, doğrusal)
     sekmeOlcek: 1,      // sekme desenlerinin genel çarpanı
     goruntuPayi: 0.45,  // sekmenin ne kadarı kamerada görünür (mermi nişangâhın gösterdiği yerin üstüne gider)
-    darbeSure: 0.5      // vurulunca gelen yavaşlamanın tamamen geçme süresi
+    darbeSure: 0.5,     // vurulunca gelen yavaşlamanın tamamen geçme süresi
+    yerKirp: 1,         // 1: yere inince silah hızını aşan hız anında kırpılır; 0: yalnız sürtünmeyle azalır (vurulunca yine kırpılır)
+    duvarKes: 0,        // 1: havada değdiği duvar boyunca yalnız o yöne basılan pay hız katar; hızda sınır yokken duvara yaslanıp fare oynatmadan hızlanmayı önler
+    otoZipla: 0         // 1: zıplama tuşu basılı tutulunca yere değer değmez yeniden zıplanır (tuşu yorumlayan girdi katmanıdır)
   };
+
+  // Zıplama kuralı (maç ayarı). klasik: yarışma kuralı; her zıplayışta hız silah hızının 1,1 katına kırpılır, art arda zıplamak yorar.
+  // serbest (bunnyhop): sınır ve yorgunluk yoktur. Havada yana basıp fareyi aynı yana çeviren her sekişte hızlanır. Havada ivmenin tavanı (havaTavan)
+  // değişmez; havaIvme yükseldiği için fare hızlı çevrilince de tavana ulaşılır. Her isabet hızı havada da kırar (silahın darbe payı kadar).
+  const ZIPLA = {
+    serbest: { ad: 'Bunnyhop', ek: { bhopSinir: 0, yorgunInis: 0, yorgunZipla: 0, havaIvme: 30, yerKirp: 0, duvarKes: 1, otoZipla: 1 } },
+    klasik: { ad: 'Klasik', ek: {} }
+  };
+  // A: hazır ayar nesnesi (yerinde değişir). Sıra: temel ayarlar, zıplama kuralı, panelden değiştirilenler.
+  function ayarKur(A, zipla, panel) { return Object.assign(A, AYAR, (ZIPLA[zipla] || ZIPLA.klasik).ek, panel); }
 
   // Silahlar. Adlar, görünüş, sesler ve sekme desenleri bu oyuna aittir. Hasar, zırh delme, atış hızı, hız ve isabet sayıları
   // türün bilinen düello dengesine (CS:GO'nun yayımlanmış silah değerlerine) göre seçildi; kaynaklar PLAN.md'de.
@@ -63,41 +76,50 @@
   //     acik dürbünsüz atışa eklenen sapma [çömelmiş, ayakta], sure dürbünün oturma süresi, geri atıştan sonra dürbünün kendiliğinden dönme süresi.
   //   yakin (yalnız bıçakta): kes sol tık, sapla sağ tık: menzil (gözden, kalın izle; bkz. bicakla), hasar [ilk savurma, art arda, arkadan], bos ve vur: ıskada ve isabette bekleme (sn);
   //     ilkSure: bu kadar süre savurmayınca sıradaki savurma yine ilk savurma sayılır.
+  //   delme: merminin geçebildiği en kalın tahta (birim). Kutunun del değeri (tahta 1; harita.js) ile içeride gidilen yolun çarpımı bundan düşer (bkz. gecis).
+  //   atma (yalnız bombalarda): hiz uzağa atış hızı, kalk düz bakarken atışın bakıştan kaç derece yukarı gittiği, kur pimi çekme süresi (sn), sonra atıştan sonraki bekleme.
+  //     tur: isik | duman | parca; etkileri ve süreleri bomba.js'tedir.
   const SILAHLAR = [
     { kod: 'balyoz', ad: 'Balyoz', tur: 'Ağır tüfek', sinif: 'tufek', yuva: 1, oto: true, rpm: 600, sarjor: 30, yedek: 90, doldur: 2.43, cek: 1.0,
-      hasar: 36, zirh: 1.55, kafa: 4, karin: 1.25, bacak: 0.75, dusus: 0.98, hizPay: 0.86, darbe: 0.5,
+      delme: 100, hasar: 36, zirh: 1.55, kafa: 4, karin: 1.25, bacak: 0.75, dusus: 0.98, hizPay: 0.86, darbe: 0.5,
       sapma: { yay: 0.6, comel: 4.81, dur: 6.41, kos: 175.06, hava: 140.76, havaIlk: 100.94, havaTepe: 0, inis: 0.242, atis: 7.8, topComel: [0.305, 0.42], topDur: [0.368, 0.506], gecis: [2, 5] },
       sekme: { tepe: 12.5, hizT: 5.2, us: 2, yan: 3.4, yanBas: 8, yanPer: 8, faz: 3.3, sinir: 30 }, tekme: 0.35,
       top: { gecikme: 0.11, hiz: 8, oran: 6 } },
     { kod: 'tokmak', ad: 'Tokmak', tur: 'Ağır tabanca', sinif: 'tabanca', yuva: 2, oto: false, rpm: 266.7, sarjor: 7, yedek: 35, doldur: 2.2, cek: 1.0,
-      hasar: 53, zirh: 1.864, kafa: 3.9, karin: 1.25, bacak: 0.75, dusus: 0.85, hizPay: 0.92, darbe: 0.5,
+      delme: 95, hasar: 53, zirh: 1.864, kafa: 3.9, karin: 1.25, bacak: 0.75, dusus: 0.85, hizPay: 0.92, darbe: 0.5,
       sapma: { yay: 2, comel: 2.18, dur: 4.2, kos: 48.1, hava: 40.55, havaIlk: 548.82, havaTepe: 331.55, inis: 0.043, atis: 72.23, topComel: [0.45, 0.45], topDur: [0.811, 0.811], gecis: [3, 10] },
       sekme: { tepe: 6, hizT: 1.4, us: 1, yan: 0.8, yanBas: 1, yanPer: 2.2, faz: 1.9, sinir: 7 }, tekme: 2.0,
       top: { gecikme: 0.2, hiz: 3, oran: 3 } },
     { kod: 'kartal', ad: 'Kartal', tur: 'Keskin nişancı', sinif: 'nisanci', yuva: 1, oto: false, rpm: 41.24, sarjor: 5, yedek: 30, doldur: 3.67, cek: 1.25,
-      hasar: 115, zirh: 1.95, kafa: 4, karin: 1.25, bacak: 0.75, dusus: 0.99, hizPay: 0.8, darbe: 0.6,
+      delme: 160, hasar: 115, zirh: 1.95, kafa: 4, karin: 1.25, bacak: 0.75, dusus: 0.99, hizPay: 0.8, darbe: 0.6,
       sapma: { yay: 0.2, comel: 1.5, dur: 2.0, kos: 176.48, hava: 133.83, havaIlk: 172.86, havaTepe: 0, inis: 0.1, inisAcik: 0.307, atis: 53.85, topComel: [0.247, 0.247], topDur: [0.345, 0.345], gecis: [2, 5] },
       sekme: { tepe: 0, hizT: 1, us: 1, yan: 0, yanBas: 0, yanPer: 1, faz: 0, sinir: 1 }, tekme: 2.6,
       top: { gecikme: 0.1, hiz: 10, oran: 0 },
       durbun: { fov: [40, 10], hizPay: 0.4, acik: [59.1, 78.8], sure: 0.15, geri: 0.95 } },
     { kod: 'ari', ad: 'Arı', tur: 'Hafif makineli', sinif: 'hafif', yuva: 1, oto: true, rpm: 857.1, sarjor: 30, yedek: 120, doldur: 2.13, cek: 1.2,
-      hasar: 26, zirh: 1.2, kafa: 4, karin: 1.25, bacak: 0.75, dusus: 0.87, hizPay: 0.96, darbe: 0.3,
+      delme: 50, hasar: 26, zirh: 1.2, kafa: 4, karin: 1.25, bacak: 0.75, dusus: 0.87, hizPay: 0.96, darbe: 0.3,
       sapma: { yay: 0.6, comel: 5.5, dur: 9, kos: 29.04, hava: 18.43, havaIlk: 37.28, havaTepe: 0, inis: 0.056, atis: 3.7, topComel: [0.184, 0.184], topDur: [0.258, 0.258], gecis: [2, 5] },
       sekme: { tepe: 8.5, hizT: 6.5, us: 1.7, yan: 2.4, yanBas: 6, yanPer: 6.5, faz: 2.3, sinir: 30 }, tekme: 0.22,
       top: { gecikme: 0.09, hiz: 8, oran: 6 } },
     { kod: 'mizrak', ad: 'Mızrak', tur: 'Hafif tüfek', sinif: 'tufek', yuva: 1, oto: true, rpm: 666.7, sarjor: 30, yedek: 90, doldur: 3.1, cek: 1.13,
-      hasar: 33, zirh: 1.4, kafa: 4, karin: 1.25, bacak: 0.75, dusus: 0.97, hizPay: 0.9, darbe: 0.5,
+      delme: 95, hasar: 33, zirh: 1.4, kafa: 4, karin: 1.25, bacak: 0.75, dusus: 0.97, hizPay: 0.9, darbe: 0.5,
       sapma: { yay: 0.6, comel: 4.1, dur: 4.9, kos: 137.88, hava: 97.27, havaIlk: 94.41, havaTepe: 0, inis: 0.192, atis: 7, topComel: [0.242, 0.333], topDur: [0.339, 0.466], gecis: [2, 5] },
       sekme: { tepe: 9.5, hizT: 5.4, us: 2, yan: 2.5, yanBas: 8, yanPer: 9, faz: 0.2, sinir: 30 }, tekme: 0.3,
       top: { gecikme: 0.1, hiz: 8, oran: 6 } },
     { kod: 'igne', ad: 'İğne', tur: 'Susturuculu tabanca', sinif: 'tabanca', yuva: 2, oto: false, rpm: 352.9, sarjor: 12, yedek: 24, doldur: 2.17, cek: 1.0,
-      hasar: 35, zirh: 1.01, kafa: 4, karin: 1.25, bacak: 0.75, dusus: 0.91, hizPay: 0.96, darbe: 0.4,
+      delme: 45, hasar: 35, zirh: 1.01, kafa: 4, karin: 1.25, bacak: 0.75, dusus: 0.91, hizPay: 0.96, darbe: 0.4,
       sapma: { yay: 1.5, comel: 3.68, dur: 4.9, kos: 13.87, hava: 94.48, havaIlk: 96.6, havaTepe: 0, inis: 0.191, atis: 52, topComel: [0.291, 0.291], topDur: [0.35, 0.35], gecis: [3, 10] },
       sekme: { tepe: 4, hizT: 1.6, us: 1, yan: 0.5, yanBas: 1, yanPer: 2.6, faz: 0.9, sinir: 12 }, tekme: 0.8,
       top: { gecikme: 0.12, hiz: 4, oran: 4 } },
     { kod: 'bicak', ad: 'Bıçak', tur: 'Bıçak', sinif: 'bicak', yuva: 3, oto: true, rpm: 0, sarjor: 0, yedek: 0, doldur: 0, cek: 1.0,
       hasar: 0, zirh: 1.7, kafa: 1, karin: 1, bacak: 1, dusus: 1, hizPay: 1, darbe: 0.7, tekme: 0,
-      yakin: { ilkSure: 0.9, kes: { menzil: 48, hasar: [40, 25, 90], bos: 0.4, vur: 0.5 }, sapla: { menzil: 32, hasar: [65, 65, 180], bos: 1.0, vur: 1.1 } } }
+      yakin: { ilkSure: 0.9, kes: { menzil: 48, hasar: [40, 25, 90], bos: 0.4, vur: 0.5 }, sapla: { menzil: 32, hasar: [65, 65, 180], bos: 1.0, vur: 1.1 } } },
+    { kod: 'cakar', ad: 'Çakar', tur: 'Işık bombası', sinif: 'bomba', yuva: 4, oto: true, rpm: 0, sarjor: 1, yedek: 0, doldur: 0, cek: 0.7,
+      hasar: 0, zirh: 1, kafa: 1, karin: 1, bacak: 1, dusus: 1, hizPay: 0.98, darbe: 0, tekme: 0, atma: { tur: 'isik', hiz: 675, kalk: 10, kur: 0.1, sonra: 0.45 } },
+    { kod: 'duman', ad: 'Duman', tur: 'Sis bombası', sinif: 'bomba', yuva: 4, oto: true, rpm: 0, sarjor: 1, yedek: 0, doldur: 0, cek: 0.7,
+      hasar: 0, zirh: 1, kafa: 1, karin: 1, bacak: 1, dusus: 1, hizPay: 0.98, darbe: 0, tekme: 0, atma: { tur: 'duman', hiz: 675, kalk: 10, kur: 0.1, sonra: 0.45 } },
+    { kod: 'gulle', ad: 'Gülle', tur: 'El bombası', sinif: 'bomba', yuva: 4, oto: true, rpm: 0, sarjor: 1, yedek: 0, doldur: 0, cek: 0.7,
+      hasar: 98, zirh: 1.2, kafa: 1, karin: 1, bacak: 1, dusus: 1, hizPay: 0.98, darbe: 0, tekme: 0, atma: { tur: 'parca', hiz: 675, kalk: 10, kur: 0.1, sonra: 0.45 } }
   ];
 
   // Vuruş kutuları, hedefin ayak ortasına göre: [bölge, yarı en, z0, z1]. Çömelince üst bölgeler 18 birim iner, bacak kısalır.
@@ -197,6 +219,28 @@
     return s;
   }
 
+  // Merminin yolu. İnce ya da yumuşak siperden (kutunun del değeri: tahta, saman, sac) geçer, her geçişte gücü azalır; taş ve sıva durdurur.
+  // L'ye geçilen kutular yazılır: { gir, cik (ışın boyunca uzaklık), n, m (giriş ve çıkış yüzeyinin normali), pay (çıkınca kalan hasar payı) }.
+  // Dönüş: merminin duvarda durduğu uzaklık (yoksa Infinity); durduğu yüzey vur nesnesindedir. Kural özgündür: kalan pay = kalan güç / güç × 0,92 (kutu başına).
+  const GECIS_ENCOK = 4, GECIS_KAYIP = 0.92, GECIS_ENAZ = 0.06, gBas = [0, 0, 0];
+  function gecis(K, g, d, guc, L) {
+    L.length = 0;
+    isin(K, g, d, vur);
+    let kalan = guc;
+    while (vur.t < Infinity && guc > 0 && L.length < GECIS_ENCOK) {
+      const k = K[vur.i], m = k.del || 0; if (!(m > 0)) break;
+      let c = Infinity, e = 0;
+      for (let i = 0; i < 3; i++) if (d[i] > 1e-12 || d[i] < -1e-12) { const w = ((d[i] > 0 ? k.b[i] : k.a[i]) - g[i]) / d[i]; if (w < c) { c = w; e = i; } }
+      kalan -= (c - vur.t) * m;
+      const pay = kalan / guc * Math.pow(GECIS_KAYIP, L.length + 1); if (!(pay >= GECIS_ENAZ)) break;
+      const cn = [0, 0, 0]; cn[e] = d[e] > 0 ? 1 : -1;
+      L.push({ gir: vur.t, cik: c, n: [vur.n[0], vur.n[1], vur.n[2]], m: cn, pay });
+      const s = c + 0.01; gBas[0] = g[0] + d[0] * s; gBas[1] = g[1] + d[1] * s; gBas[2] = g[2] + d[2] * s;   // çıkış yüzünden sürer
+      isin(K, gBas, d, vur); vur.t += s;
+    }
+    return vur.t;
+  }
+
   // ---------- hareket ----------
 
   function oyuncu(x, y, z, yaw) {
@@ -209,6 +253,7 @@
       can: 100, zirh: 100, kask: true, canli: true, darbe: 0,   // darbe: vurulunca gelen yavaşlama (0..1), kendiliğinden geçer
       yuru: false,                              // sessiz yürüme tuşu basılı (isabet hesabı için)
       durbun: 0, durbunT: 0, durbunGeri: 0, durbunGeriT: 0,   // dürbün kademesi (0 = kapalı), oturma payı, atıştan sonra dönülecek kademe ve süresi
+      pim: 0, pimT: 0, kor: 0,                  // pim: bombanın pimi çekili (1 uzağa, 2 yakına, 3 orta) ve ne kadardır çekili; kor: ışık bombasından kalan körlük (sn)
       elde: null                                 // taşınan silahların sıra numaraları; null = hepsi
     };
   }
@@ -510,8 +555,7 @@
     // bakış yönü + sağ vektör × sag + yukarı vektör × yuk
     const d = [cp * cy + sy * sag - cy * sp * yuk, cp * sy - cy * sag - sy * sp * yuk, sp + cp * yuk];
     const dl = Math.hypot(d[0], d[1], d[2]); d[0] /= dl; d[1] /= dl; d[2] /= dl;
-    isin(D.kutular, g, d, vur);
-    let t = vur.t, kim = -1, bolge = '', hasar = 0, oldu = false;
+    let t = gecis(D.kutular, g, d, s.delme || 0, GEC), kim = -1, bolge = '', hasar = 0, oldu = false;
     const H = D.hedefler || [];
     for (let i = 0; i < H.length; i++) {
       const q = H[i];
@@ -523,30 +567,56 @@
         if (u >= 0 && u < t) { t = u; kim = i; bolge = B[0]; }
       }
     }
-    let n = null;
+    let n = null, del = 0, pay = 1;
+    while (del < GEC.length && GEC[del].cik <= t + 1e-6) pay = GEC[del++].pay;   // hedefe varmadan geçilen siperler
     if (kim >= 0) {
       const q = H[kim];
-      hasar = hasarVer(q, s.hasar * (bolge === 'kafa' ? s.kafa : bolge === 'karin' ? s.karin : bolge === 'bacak' ? s.bacak : 1) * Math.pow(s.dusus, t / 500), s.zirh, bolge);
+      hasar = hasarVer(q, s.hasar * (bolge === 'kafa' ? s.kafa : bolge === 'karin' ? s.karin : bolge === 'bacak' ? s.bacak : 1) * Math.pow(s.dusus, t / 500) * pay, s.zirh, bolge);
       oldu = !q.canli;
       if (q.v) { q.v[0] *= 1 - s.darbe; q.v[1] *= 1 - s.darbe; if (!(q.darbe > s.darbe)) q.darbe = s.darbe; }   // vurulan yavaşlar
     } else if (t < Infinity) n = [vur.n[0], vur.n[1], vur.n[2]];
     const uz = t < Infinity ? t : 4096;
     c.sarjor--; o.atisNo++; o.sekme = Math.min(o.sekme + 1, s.sekme.sinir); o.sonAtes = 0; o.ceza += s.sapma.atis; o.sonraki += 60 / s.rpm; o.atesTampon = 0;
     if (s.durbun && o.durbun > 0) { o.durbunGeri = o.durbun; o.durbunGeriT = s.durbun.geri; o.durbun = 0; o.durbunT = 0; }   // atışta dürbün kapanır, az sonra kendiliğinden döner
-    if (E) E.push({ t: 'ates', silah: o.silah, bas: g, bit: [g[0] + d[0] * uz, g[1] + d[1] * uz, g[2] + d[2] * uz], n, hedef: kim, bolge, hasar, oldu, mesafe: t });
+    if (E) E.push({ t: 'ates', silah: o.silah, bas: g, bit: [g[0] + d[0] * uz, g[1] + d[1] * uz, g[2] + d[2] * uz], n, hedef: kim, bolge, hasar, oldu, mesafe: t, del });
+  }
+  const GEC = [];
+
+  // Bombayı atar: cismi dünyaya koymak maçın (mac.js) ya da poligonun işidir, burada yalnız ilk yeri ve hızı bulunur (bkz. bomba.js).
+  // Sol tık uzağa, sağ tık yakına ve alttan, ikisi birden ortaya. Atış bakışın biraz üstüne gider; atanın hızı da eklenir (koşarken daha uzağa).
+  // Atışın ilk yeri ve hızı: { bas, hiz }. pim: 1 uzağa, 2 yakına, 3 orta. Bot da atmadan önce bununla dener.
+  function atisIlk(o, y, pim, yaw, pitch, K, A) {
+    const guc = pim === 1 ? 1 : pim === 2 ? 0 : 0.5, g = goz(o, A, false); g[2] -= 12 * (1 - guc) + 2;   // -2: cismin tabanı
+    const e = (pitch + y.kalk * (90 - Math.abs(pitch)) / 90) * DER, ce = Math.cos(e), hiz = y.hiz * (0.3 + 0.7 * guc);
+    const d = [ce * Math.cos(yaw * DER), ce * Math.sin(yaw * DER), Math.sin(e)];
+    hedef[0] = g[0] + d[0] * 22; hedef[1] = g[1] + d[1] * 22; hedef[2] = g[2] + d[2] * 22;
+    supur(K, g, hedef, 2, 4, iz);   // elden çıktığı yer: gözün 16 birim önü, duvara dayanmışsa duvarın önü
+    const u = Math.max(0, iz.oran * 22 - 6);
+    return { bas: [0, 1, 2].map(i => Math.fround(g[i] + d[i] * u)), hiz: [0, 1, 2].map(i => Math.fround(d[i] * hiz + o.v[i] * 1.25)) };
+  }
+  function firlat(o, s, c, D, A, E) {
+    const y = s.atma, r = atisIlk(o, y, o.pim, o.yaw, o.pitch, D.kutular, A), no = o.atisNo++;
+    if (o.elde) c.sarjor--;                  // poligonda (bütün silahlar elde) bomba bitmez
+    o.pim = 0; o.pimT = 0; o.sonraki = y.sonra; o.sonAtes = 0; o.atesTampon = 0; o.saplaTampon = 0;
+    if (E) E.push({ t: 'firlat', silah: o.silah, bas: r.bas, hiz: r.hiz, no });
+  }
+
+  // no numaralı silah alınabilir mi: taşınıyor ve (bombaysa) atılmamış
+  function silahVar(o, no) { return (!o.elde || o.elde.indexOf(no) >= 0) && !(SILAHLAR[no].atma && o.cephane[no].sarjor <= 0); }
+  function silahDegis(o, no, E) {
+    // Bırakılan silahın atış arası beklemesi saklanır, alınanınki geri yüklenir: silahı çabuk değiştirip geri almak atışı hızlandırmaz.
+    o.bekle[o.silah] = o.sonraki > 0 ? o.sonraki : 0;
+    o.silah = no; o.cek = SILAHLAR[no].cek; o.doldur = 0; o.sekme = 0; o.ceza = 0; o.sonraki = o.bekle[no]; o.bekle[no] = 0; o.atesTampon = 0; o.saplaTampon = 0;
+    o.durbun = 0; o.durbunT = 0; o.durbunGeri = 0; o.durbunGeriT = 0; o.pim = 0; o.pimT = 0;   // pimi çekili bomba bırakılınca atılmaz, elde kalır
+    if (E) E.push({ t: 'silah', silah: no });
   }
 
   // Silahın bir tiki: silah değiştirme, dürbün, doldurma, ateş. Hareketten ayrıdır: çok oyunculu oyunda önce herkes hareket eder,
   // sonra herkes ateş eder; böylece aynı tikte iki oyuncu birbirini vurabilir (sıra kimseye üstünlük vermez).
   function silahAdim(o, k, dt, D, A, E) {
     if (o.canli === false) return;
-    if (k.silah >= 0 && k.silah < SILAHLAR.length && k.silah !== o.silah && (!o.elde || o.elde.indexOf(k.silah) >= 0)) {
-      // Bırakılan silahın atış arası beklemesi saklanır, alınanınki geri yüklenir: silahı çabuk değiştirip geri almak atışı hızlandırmaz.
-      o.bekle[o.silah] = o.sonraki > 0 ? o.sonraki : 0;
-      o.silah = k.silah; o.cek = SILAHLAR[o.silah].cek; o.doldur = 0; o.sekme = 0; o.ceza = 0; o.sonraki = o.bekle[o.silah]; o.bekle[o.silah] = 0; o.atesTampon = 0; o.saplaTampon = 0;
-      o.durbun = 0; o.durbunT = 0; o.durbunGeri = 0; o.durbunGeriT = 0;
-      if (E) E.push({ t: 'silah', silah: o.silah });
-    }
+    if (o.kor > 0) { o.kor -= dt; if (o.kor < 0) o.kor = 0; }
+    if (k.silah >= 0 && k.silah < SILAHLAR.length && k.silah !== o.silah && silahVar(o, k.silah)) silahDegis(o, k.silah, E);
     const s = SILAHLAR[o.silah], c = o.cephane[o.silah];
     for (let i = 0; i < o.bekle.length; i++) if (o.bekle[i] > 0) o.bekle[i] -= dt;
     if (o.sonraki > 0) o.sonraki -= dt;
@@ -559,6 +629,15 @@
       if (o.cek > 0 || o.sonraki > 0) return;
       if (k.ates || o.atesTampon > 0) bicakla(o, s, false, D, A, E);
       else if (o.saplaTampon > 0) bicakla(o, s, true, D, A, E);
+      return;
+    }
+    if (s.atma) {   // bomba: basınca pim çekilir, bırakınca atılır (sol tık uzağa, sağ tık yakına, ikisi birden ortaya)
+      if (o.cek > 0 || o.sonraki > 0) return;
+      if (c.sarjor <= 0) { silahDegis(o, o.elde ? o.elde[0] : 0, E); return; }   // atıldı: ana silaha dönülür
+      const tut = (k.ates || k.atesBas ? 1 : 0) | (k.durbun ? 2 : 0);
+      if (tut && !o.pim) { o.pimT = 0; if (E) E.push({ t: 'pim', silah: o.silah }); }
+      o.pim |= tut;
+      if (o.pim) { o.pimT += dt; if (!tut && o.pimT >= s.atma.kur) firlat(o, s, c, D, A, E); }
       return;
     }
     if (o.sonAtes > s.top.gecikme && o.sekme > 0) { o.sekme -= (s.top.hiz + s.top.oran * o.sekme) * dt; if (o.sekme < 0) o.sekme = 0; }
@@ -597,7 +676,7 @@
   // ---------- bir tik ----------
 
   // k (komut): { ileri: -1|0|1, yan: -1|0|1 (sağ artı), zipla, comel, yuru, ates (basılı), atesBas (bu tikte basıldı), doldur,
-  //              silah (-1 = değişme), durbun (bu tikte sağ tık: dürbün; bıçakta saplama) }
+  //              silah (-1 = değişme), durbun (bu tikte sağ tık: dürbün; bıçakta ve bombada basılı tutulan sağ tık) }
   // D (dünya): { kutular: [{ a: [x0,y0,z0], b: [x1,y1,z1] }], hedefler: [{ p, can, canli, comelT?, v? }] }.  E: olayların eklendiği dizi (olmayabilir).
   // Hareketin bir tiki. Ölü oyuncu kıpırdamaz.
   function hareket(o, k, dt, D, A, E) {
@@ -639,7 +718,7 @@
       // Zıplayıp yere inince hızın bir anda düşmesi ve vurulunca "duvara çarpmış gibi" yavaşlama bundandır.
       let hiz = Math.hypot(v[0], v[1]);
       const tavan = taban * yk * yk * (1 - o.darbe);
-      if (hiz > tavan) { const c = tavan / hiz; v[0] *= c; v[1] *= c; hiz = tavan; }
+      if (hiz > tavan && (A.yerKirp || o.darbe > 0)) { const c = tavan / hiz; v[0] *= c; v[1] *= c; hiz = tavan; }
       if (hiz < 1) { v[0] = v[1] = 0; }
       else {
         const z0 = p[2];
@@ -655,7 +734,15 @@
       // Havada: yavaşça yükselirken ivmenin yalnız bir payı işler; çömelikken istenen hız çömelme çarpanıyla küçülür.
       const hy = v[2] > 0 && v[2] <= yukariEsik(A) ? A.havaYukari : 1;
       v[2] -= A.yercekimi * dt * 0.5;
-      havaHizlan(o, wx, wy, wl > 0 ? taban * (k.yuru ? A.yuruCarpan : 1) * (o.comelik ? A.comelCarpan : 1) : 0, A.havaIvme * hy, dt, A);
+      const istek = wl > 0 ? taban * (k.yuru ? A.yuruCarpan : 1) * (o.comelik ? A.comelCarpan : 1) : 0, vx = v[0], vy = v[1], hi = A.havaIvme * hy;
+      havaHizlan(o, wx, wy, istek, hi, dt, A);
+      if (A.duvarKes && wx && wy && (v[0] !== vx || v[1] !== vy)) {
+        // Duvar, ona doğru olan hızı her adımda sıfırlar; itme de her adımda yeniden, duvar boyunca pay katarak hız eklerdi. Duvara doğru itme kalır (sandığın üstüne
+        // zıplarken gerekir), duvar boyunca hız ise yalnız o yöne basılan pay kadar artar. Köşede (iki duvar) yapılacak bir şey yoktur.
+        const kx = !sigar(K, p[0] + (wx > 0 ? 0.1 : -0.1), p[1], p[2], h, b), ky = !sigar(K, p[0], p[1] + (wy > 0 ? 0.1 : -0.1), p[2], h, b);
+        if (kx && !ky) { v[1] = vy; const sx = v[0]; havaHizlan(o, 0, wy > 0 ? 1 : -1, istek * Math.abs(wy), hi, dt, A); v[0] = sx; }
+        else if (ky && !kx) { v[0] = vx; const sy = v[1]; havaHizlan(o, wx > 0 ? 1 : -1, 0, istek * Math.abs(wx), hi, dt, A); v[1] = sy; }
+      }
       dusus = -v[2];
       kay(o, dt, K, h, b);
       v[2] -= A.yercekimi * dt * 0.5;
@@ -684,5 +771,5 @@
 
   function komut() { return { ileri: 0, yan: 0, zipla: false, comel: false, yuru: false, ates: false, atesBas: false, doldur: false, silah: -1, durbun: false }; }
 
-  return { TIK, EPS, AYAR, SILAHLAR, BOLGE, DERECE, oyuncu, komut, adim, hareket, silah: silahAdim, goz, desen, sapma, atisCezasi, hasarVer, tabanHiz, vurusKutulari, rastgele, supur, sigar, isin, isinKutu };
+  return { TIK, EPS, AYAR, ZIPLA, ayarKur, SILAHLAR, BOLGE, DERECE, oyuncu, komut, adim, hareket, silah: silahAdim, goz, desen, sapma, atisCezasi, hasarVer, tabanHiz, vurusKutulari, rastgele, supur, sigar, isin, isinKutu, gecis, silahVar, atisIlk };
 });
