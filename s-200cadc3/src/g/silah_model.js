@@ -226,6 +226,16 @@ export function malzemeYap() {
   const M = {}, ortam = ortamDokusu(), ayrinti = ayrintiDokusu(), [renk, orm] = paletYap();
   M.govde = new THREE.MeshStandardMaterial({ map: renk, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, normalMap: ayrinti, normalScale: new THREE.Vector2(0.3, 0.3), aoMap: lekeDokusu(), aoMapIntensity: 1, envMap: ortam, envMapIntensity: 1 });
   M.parlak = M.govde.clone(); M.parlak.normalMap = fircaDokusu(); M.parlak.normalScale.set(0.14, 0.14); M.parlak.aoMapIntensity = 0.5;   // kelebek bıçak
+  // Çini: firuzeden laciverte dönen emaye saplar, iki mercan bilezik. kay: alt sabın geometrisi kendi pimine göre yazılıdır.
+  const cini = kay => {
+    const m = M.parlak.clone(); m.roughness = 1.35; m.envMapIntensity = 0.85; m.customProgramCacheKey = () => 'cini' + kay;
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vMx;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMx = position.x + ' + kay.toFixed(2) + ';');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vMx;').replace('#include <map_fragment>', '#include <map_fragment>\nfloat mU = clamp((vMx + 3.8) / 6.4, 0.0, 1.0), mB = 1.0 - smoothstep(0.075, 0.085, mU) + smoothstep(0.80, 0.81, mU) * (1.0 - smoothstep(0.855, 0.865, mU)); vec3 mR = mix(mix(vec3(0.03, 0.13, 0.62), vec3(0.03, 0.55, 0.60), smoothstep(0.12, 0.7, mU)), vec3(0.90, 0.20, 0.10), mB); diffuseColor.rgb = mR * (0.5 + 0.8 * dot(diffuseColor.rgb, vec3(0.333)));');
+    };
+    return m;
+  };
+  M.cini = cini(0); M.ciniAlt = cini(KEL.px);
   M.ahsap = new THREE.MeshPhysicalMaterial({ map: ahsapDokusu(), roughness: 0.58, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.3, normalMap: ayrinti, normalScale: new THREE.Vector2(0.12, 0.12), envMap: ortam, envMapIntensity: 0.9 });
   M.cam = new THREE.MeshStandardMaterial({ color: 0x4b2f86, metalness: 1, roughness: 0.07, envMap: ortam, envMapIntensity: 1.5 });      // kaplamalı mercek: mor-mavi yansıma
   M.pirinc = new THREE.MeshStandardMaterial({ color: 0xb08d3c, metalness: 0.9, roughness: 0.36, envMap: ortam, envMapIntensity: 1 });   // boş kovan (silah.js kullanır)
@@ -495,7 +505,7 @@ function kelebek() {
   agz.setAttribute('kenar', new THREE.BufferAttribute(new Float32Array(agz.attributes.position.count).fill(1), 1)); nm.push(['kelAgiz', agz]);
   nm.push(['fosfat', profil([[px + 1.15, 0.12, 0.08], [px + 3.6, 0.12, 0.08], [px + 3.75, 0.26, 0.08], [px + 1.15, 0.26, 0.08]], 0.158, 0)]);        // kan oluğu
   nm.push(['celik', boruY(-0.2, 0.2, 0.07, px - 0.42, 0, 10)]);                                                                                     // durdurma pimi: açıkken iki sapın arasında kalır
-  for (const L of [ust, alt, nm]) for (const q of L) q[2] = { mat: 'parlak' };
+  for (const L of [ust, alt, nm]) for (const q of L) q[2] = { mat: q[0] !== 'kelSap' ? 'parlak' : L === alt ? 'ciniAlt' : 'cini' };
   return { ad: 'kelebek', tur: 'bicak', kelebek: true, kisim: { govde: ust, agiz: nm, sap: alt }, eksen: { agiz: [px, 0, d], sap: [px, 0, -d] }, namlu: [px + uc, 0, 0.14], kovan: null, sag: { p: [0, -0.24, 0], tur: 'yumruk' }, sol: null,
     durus: { p: [17.4, -7.0, -7.9], yaw: 38, pitch: 60, roll: -14 } };
 }

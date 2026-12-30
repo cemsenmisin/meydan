@@ -232,8 +232,25 @@
   function yerNot(b, x, y, u) { const d = b.durak; if (b.zaman - d[3] > 3 || Math.hypot(x - d[0], y - d[1]) > 100 + u * 0.08) { d[0] = x; d[1] = y; d[2] = b.zaman; } d[3] = b.zaman; }
   const haberGec = (b, pay) => Math.max(0.12, b.sv.tepki * (pay + 0.3 * rnd(b)));
 
+  // ---------- 2v2: iki rakipten hangisiyle uğraşıyor ----------
+  // 1v1'de tek rakip vardır. 2v2'de tur başında karşısındaki; o ölünce ya da yarım saniyedir görünmüyorken öteki görünürse ötekine döner.
+  function gorurMu(b, m, o, q) {
+    const g = SIM.goz(o, m.A, false), a = Math.atan2(q.p[1] - g[1], q.p[0] - g[0]) / DER, cz = q.comelT * 18, K = m.harita.kutular;
+    return Math.abs(aciFark(a - o.yaw)) <= b.sv.fov / 2 && (gorunur(K, g, q.p[0], q.p[1], q.p[2] + 66 - cz) || gorunur(K, g, q.p[0], q.p[1], q.p[2] + 50 - cz));
+  }
+  function rakipSec(b, m, ben) {
+    if (m.o.length < 3) return 1 - ben;
+    if (b.rakip === undefined || ((b.rakip ^ ben) & 1) === 0) b.rakip = ben ^ 1;
+    const q = m.o[b.rakip ^ 2]; if (!q.canli) return b.rakip;
+    if (m.o[b.rakip].canli && !(b.zaman - b.sonGorus > 0.5 && (b.sayac & 7) === 0 && gorurMu(b, m, m.o[ben], q))) return b.rakip;
+    b.rakip ^= 2; b.gor = 0; b.gorulen = 0; b.sonGorus = -99; b.izlenim = null; b.farkOnce = false; b.etkisiz = 0; b.ilerle = 0; b.sonFark = -99; b.sonYer = null; b.hal = 'ara';
+    for (let i = 0; i < IZ_N; i++) { b.iz[i * 6] = q.p[0]; b.iz[i * 6 + 1] = q.p[1]; b.iz[i * 6 + 2] = q.p[2]; b.iz[i * 6 + 3] = q.comelT; b.iz[i * 6 + 4] = 0; b.iz[i * 6 + 5] = 0; }
+    return b.rakip;
+  }
+
   function turBasi(b, m, ben) {
-    const o = m.o[ben], q = m.o[1 - ben], N = m.harita.noktalar || [];
+    if (m.o.length > 2) b.rakip = ben ^ 1;
+    const o = m.o[ben], q = m.o[rakipSec(b, m, ben)], N = m.harita.noktalar || [];
     b.tur = m.tur; b.gor = 0; b.gorulen = 0; b.sonGorus = -99; b.sonYer = null; b.sonBilgi = -99; b.can = o.can; b.izlenim = null; b.haberler.length = 0; b.haberSon = 0; b.temasT = 0; b.sonFark = -99;
     b.hata[0] = b.hata[1] = 0; b.savruk = 0; b.kalan = 0; b.araSure = 0; b.sonrakiTik = 0; b.bosKarar = 0; b.kacSure = 0; b.yanSure = 0; b.durbunBekle = 0;
     b.yol = null; b.yolSure = 0; b.takilT = 0; b.takilP[0] = o.p[0]; b.takilP[1] = o.p[1]; b.kacin = 0; b.etkisiz = 0; b.ilerle = 0; b.inatSure = 0;
@@ -396,9 +413,10 @@
   function adim(b, m, ben, dt, E) {
     const k = b.k;
     k.ileri = 0; k.yan = 0; k.zipla = false; k.comel = false; k.yuru = false; k.ates = false; k.atesBas = false; k.doldur = false; k.silah = -1; k.durbun = false;
-    const o = m.o[ben], q = m.o[1 - ben], A = m.A, sv = b.sv, K = m.harita.kutular;
+    const o = m.o[ben], A = m.A, sv = b.sv, K = m.harita.kutular;
     b.zaman += dt;
     if (m.tur !== b.tur || (m.evre === 'don' && b.evre !== 'don')) turBasi(b, m, ben);
+    const q = m.o[rakipSec(b, m, ben)];
     b.evre = m.evre;
     if (!o.canli || m.evre === 'bitti') return k;
     const ag = agKur(m.harita), s = SIM.SILAHLAR[o.silah], c = o.cephane[o.silah], g = SIM.goz(o, A, false), oyna = m.evre === 'oyna';
@@ -445,23 +463,23 @@
 
     // --- duyma ve acı: rakibin sesleri ve yenen mermi, rakibin yerini aşağı yukarı bildirir ---
     if (E && oyna) {
-      const u = Math.hypot(q.p[0] - o.p[0], q.p[1] - o.p[1]);
       for (let i = 0; i < E.length; i++) {
         const e = E[i];
         if (e.kim === ben && (e.t === 'ates' || e.t === 'bicak') && e.hedef >= 0) b.etkisiz = 0;   // vurdu: çatışma etkili
-        if (e.kim !== 1 - ben) continue;
+        if (!(e.kim >= 0) || ((e.kim ^ ben) & 1) === 0) continue;   // kendisi, takım arkadaşı ya da maç olayı
+        const z = m.o[e.kim], u = Math.hypot(z.p[0] - o.p[0], z.p[1] - o.p[1]);
         const r = (e.t === 'ates' ? (SIM.SILAHLAR[e.silah].sinif === 'tabanca' && SIM.SILAHLAR[e.silah].kod === 'igne' ? 1400 : 3000) : e.t === 'adim' ? 1100 : e.t === 'inis' || e.t === 'zipla' ? 700 : e.t === 'firlat' ? 600 : e.t === 'doldur' ? 500 : e.t === 'bicak' ? 400 : 0) * sv.duyma;   // susturuculu tabanca daha yakından duyulur
         if (r > 0 && u < r && !fark) {
           const sap = 30 + u * 0.06;
-          haberVer(b, q.p[0] + (rnd(b) * 2 - 1) * sap, q.p[1] + (rnd(b) * 2 - 1) * sap, q.p[2], haberGec(b, 0.6));
+          haberVer(b, z.p[0] + (rnd(b) * 2 - 1) * sap, z.p[1] + (rnd(b) * 2 - 1) * sap, z.p[2], haberGec(b, 0.6));
         }
       }
     }
     // yenen mermi: geldiği yönü ve aşağı yukarı yeri bildirir (oyuncunun ekranındaki hasar yönü oku gibi). Bomba hasarı rakibin yerini söylemez.
-    const bombadan = !!E && E.some(e => e.t === 'patla' && e.hasar[ben] > 0) && !E.some(e => (e.t === 'ates' || e.t === 'bicak') && e.kim === 1 - ben && e.hedef >= 0);
+    const bombadan = !!E && E.some(e => e.t === 'patla' && e.hasar[ben] > 0) && !E.some(e => (e.t === 'ates' || e.t === 'bicak') && e.kim !== ben && e.hedef >= 0);
     if (o.can < b.can && !bombadan && !fark && q.canli) {
-      const u = Math.hypot(q.p[0] - o.p[0], q.p[1] - o.p[1]), sap = 20 + u * 0.04;
-      haberVer(b, q.p[0] + (rnd(b) * 2 - 1) * sap, q.p[1] + (rnd(b) * 2 - 1) * sap, q.p[2], haberGec(b, 0.6));
+      const v = E && m.o.length > 2 ? E.find(e => (e.t === 'ates' || e.t === 'bicak') && e.hedef === ben) : null, z = v ? m.o[v.kim] : q, u = Math.hypot(z.p[0] - o.p[0], z.p[1] - o.p[1]), sap = 20 + u * 0.04;   // 2v2: vuran öteki rakip olabilir
+      haberVer(b, z.p[0] + (rnd(b) * 2 - 1) * sap, z.p[1] + (rnd(b) * 2 - 1) * sap, z.p[2], haberGec(b, 0.6));
     }
     b.can = o.can;
     // Etkisiz çatışma: rakibi görüp ateş ettiği halde bir süredir vuramıyorsa (uzakta, siperin ardından yalnız kafası görünen rakip)

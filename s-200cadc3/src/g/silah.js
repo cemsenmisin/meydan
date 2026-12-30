@@ -2,7 +2,7 @@
 // Görüş uzayı W: x ileri, y sol, z yukarı; başlangıç noktası göz; birim oyun birimi. (three.js kamera uzayına "kok" çevirir.)
 import * as THREE from 'three';
 import { TANIMLAR, silahKur, malzemeYap, BICAK_NO, KELEBEK_NO } from './silah_model.js';
-import { Kelebek, HAREKET } from './kelebek.js';
+import { Kelebek } from './kelebek.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const DER = Math.PI / 180, METRE = 39.37;
@@ -199,6 +199,7 @@ const TUTUS = {
   sarma: { f: [0.9, -0.25, 0.3], a: [-0.1, -0.99, 0.05], p: P4(64, 82, 40), b: [22, 5, 5, 5] },
   yumruk: { f: [0, 0, -1], a: [0, 1, 0], p: P4(78, 92, 50), b: [40, 25, 18, 12] },
   kelebekAcik: { f: [0, 0, -1], a: [0, 1, 0], p: [[16, 22, 12], [10, 16, 10], [12, 18, 10], [18, 22, 12]], b: [30, 16, 10, 4] },   // parmaklar bıçağın arkasında düz, başparmak üst sapta
+  kelebekTek: { f: [0, 0, -1], a: [0, 1, 0], p: [[40, 52, 26], [30, 42, 20], [18, 28, 14], [10, 20, 10]], b: [34, 20, 12, 6] },   // sap baş ve işaret parmağında kıstırılmış, ötekiler açık
   sarjorYan: { f: [0.5, -0.45, 0.74], a: [-0.1, -0.98, 0.15], p: P4(48, 60, 28), b: [20, 10, 5, 5] },
   sarjorAlt: { f: [0.3, -0.85, 0.42], a: [0, -0.2, 0.98], p: P4(50, 62, 30), b: [15, 10, 5, 5] },
   kurmaUst: { f: [-0.1, -0.95, 0.3], a: [0.8, 0, -0.6], p: P4(62, 74, 34), b: [10, 5, 5, 5] },
@@ -309,7 +310,8 @@ export class Silahlar {
   pim() { const D = this.d; D.pimT = 0; D.inW = 0; D.atT = 9; }
   firlat() { const D = this.d; D.atW = Math.max(0.35, D.pimW); D.atAlt = D.pimAlt; D.atT = 0; D.pimW = 0; D.inW = 0; }
   // Silah inceleme (F tuşu): süresi silahın türüne göre. Oyun zamanı tutar ve el.incele ile 0..1 ilerlemeyi verir; hareketin kendisi guncelle içindedir.
-  inceleSure(no) { no = this.gorunum(no); if (no === KELEBEK_NO) return this.kel.sec('incele'); const tn = this.model[no] && this.model[no].tanim; return tn ? INCELE_SURE[tn.tur] || 3.4 : 0; }
+  get kelBitti() { return this.kel.bitti && this.kel.incelemede; }
+  inceleSure(no) { no = this.gorunum(no); if (no === KELEBEK_NO) { this.kel.basla(); return 99; }   /* ne zaman biteceğini kelBitti söyler */ const tn = this.model[no] && this.model[no].tanim; return tn ? INCELE_SURE[tn.tur] || 3.4 : 0; }
   // Namlunun dünyadaki yeri: ekranda namlu ucunun göründüğü noktadan, dünya kamerasının önünde "uzak" kadar ilerideki nokta.
   namluDunya(kamera, elKamera, uzak = 34) {
     if (this.no < 0) return null;
@@ -349,7 +351,7 @@ export class Silahlar {
     const kel = tn.kelebek ? this.kel : null;
     if (kel) {
       if (cek < 1) { if (!D.kelCek || cek < kel.an - 0.2) { D.kelCek = true; kel.sec('cek'); } /* an çok geri gittiyse bıçak yeniden çekiliyordur; birkaç tiklik ağ düzeltmesi hareketi değiştirmez */ kel.hesapla(kel.har, cek, this.sesOlay); D.kelW = 1; }
-      else if (el.incele > 0) { D.kelCek = false; if (!kel.incelemede) kel.sec('incele');   /* klasik bıçak incelenirken menüden kelebeğe geçildi */ kel.hesapla(kel.har, el.incele * HAREKET[kel.har].sure, this.sesOlay); D.kelW = 1; }
+      else if (el.incele > 0) { D.kelCek = false; if (!kel.incelemede) kel.basla();   /* klasik bıçak incelenirken menüden kelebeğe geçildi */ kel.ilerle(dt, el.inceleTut, this.sesOlay); D.kelW = 1; }
       else { D.kelCek = false; D.kelW *= Math.exp(-dt * 22); if (D.kelW < 0.004) D.kelW = 0; }
       kel.uygula(md, D.kelW);
     }
@@ -425,7 +427,11 @@ export class Silahlar {
     const sagTut = tn.sag.tur || 'kabza';
     hedefYaz(G.sag, sagTut, tn.sag.p, this.mW); if (sagTut === 'kabza') { G.sag.pr[0][1] += 10 * tetikCek; G.sag.pr[0][2] += 6 * tetikCek; }
     if (sagKurma > 0 && tn.kurma) { this.mP.multiplyMatrices(this.mW, md.parca.surgu.matrix); const e = tn.eksen.surgu, q = tn.kurma.p; hedefKar(G.sag, hedefYaz(G.k, tn.kurma.tur, [q[0] - e[0], q[1] - e[1], q[2] - e[2]], this.mP), sagKurma); }
-    if (kel && D.kelW > 0) hedefKar(G.sag, hedefYaz(G.k, 'kelebekAcik', tn.sag.p, this.mW), kel.s.par * D.kelW);
+    if (kel && D.kelW > 0) {   // parmaklar tek tek: sap baş ve işaret parmağında kıstırılır, ötekiler sırayla açılıp kapanır; havadan yakalarken el düzdür
+      const s = kel.s, A = TUTUS.kelebekTek, pr = G.sag.pr, b = G.sag.b;
+      for (let i = 0; i < 4; i++) { const w = s.f[i] * D.kelW; for (let j = 0; j < 3; j++) pr[i][j] += (A.p[i][j] - pr[i][j]) * w; b[i] += (A.b[i] - b[i]) * s.tek * D.kelW; }
+      hedefKar(G.sag, hedefYaz(G.k, 'kelebekAcik', tn.sag.p, this.mW), s.par * D.kelW);
+    }
     if (kel && D.kelW > 0 && kel.s.bas > 0) for (let i = 0; i < 4; i++) G.sag.b[i] += ([2, -6, 0, 0][i] - G.sag.b[i]) * kel.s.bas * D.kelW;   // başparmak bıçağı bırakır
     this.kollar.yerlestir('R', G.sag, tur === 'bicak' ? (G.dirsek.set(4, -11.5, -9.5), kel && D.kelW > 0 && G.dirsek.lerp(kel.s.d, D.kelW), sapW > 0 ? G.dirsek.lerp(G.v.set(13, -19, -24), sapW) : G.dirsek) :   /* saplarken kol ileri uzanır: dirsek aşağı iner, kolun kesik ucu ekrana girmesin */ tur === 'bomba' ? G.dirsek.set(1 + ox * 0.4, -12.5, -15 + oz * 0.4) : G.dirsek.set(-4 + ox * 0.3, -11, -19), G.omuz.set(-15, -9, -9));
     if (tn.sol) {
