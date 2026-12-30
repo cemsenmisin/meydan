@@ -56,7 +56,7 @@ const YURU_HIZ = 44, KOS_HIZ = 210, COMEL_HIZ = 28;   // kliplerin yere göre do
 // Sağ el ile silahın ilişkisi Pistol_Aim_Neutral duruşundan ölçüldü (manken uzayı, silah ileri bakarken)
 const KABZA = new V3(0.9, 2.2, 2.8);          // bilekten kabza üstüne
 const SOL_TABANCA = new V3(2.3, -4.5, -4.4);  // kabza üstünden sol bileğe (tabanca)
-const SINIF = ['tufek', 'tabanca', 'tufek', 'tufek', 'tufek', 'tabanca', 'bicak', 'bomba', 'bomba', 'bomba'];
+const SINIF = ['tufek', 'tabanca', 'tufek', 'tufek', 'tufek', 'tabanca', 'bicak', 'bomba', 'bomba', 'bomba', 'bicak'];   // 10: kelebek bıçak (bıçağın başka görünümü)
 const ON_EL = [10, 0, -0.6];
 const RENK = [
   // 0.7: mavi takım ve kırmızı takım. Üst (gömlek, kollar) doygun takım rengi, pantolon koyu nötr, yelek ve teçhizat koyu, kask takım renginde.
@@ -298,7 +298,7 @@ export class Kisiler {
     const olu = !o.canli || s.olBekle > 0; s.olBekle = Math.max(0, s.olBekle - dt);
     if (s.yeni || (!olu && s.olW > 0)) this._sifirla(s, o);
     const takim = o.takim ? 1 : 0; if (s.takim !== takim) this._takimBoya(s, takim);
-    if (s.no !== (o.silah | 0)) this._silahSec(s, o.silah | 0);
+    const sno = (o.silah | 0) === 6 && o.bicak ? 10 : o.silah | 0; if (s.no !== sno) this._silahSec(s, sno);
     const sinif = SINIF[s.no] || 'tufek', zirh = !!o.zirh; s.kask.visible = !!o.kask; s.yelekEk.visible = s.yelekAlt.visible = zirh; for (const y of s.yelekAg) y.visible = zirh;
     const yaw = o.yaw || 0, pitch = sik(o.pitch || 0, -89, 89);
     s.kok.visible = true; s.kok.position.set(o.p[0], o.p[1], o.p[2]); s.kok.rotation.z = yaw * DER;

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meydan: 1v1 düello</title>
+<title>Meydan: nişan talimi ve 1v1</title>
 <link rel="icon" href="data:,">
-<script type="importmap">{"imports":{"three":"./s-5afe1d89/kutuphane/three/build/three.module.js","three/addons/":"./s-5afe1d89/kutuphane/three/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./s-0046290d/kutuphane/three/build/three.module.js","three/addons/":"./s-0046290d/kutuphane/three/examples/jsm/"}}</script>
 <script>window.MEYDAN_KOK = 'varlik/'; if (/[?&]test=1/.test(location.search)) window.__meydanTest = true;</script>
 <style>
   :root { --vurgu: #f0863a; --yazi: #eef1f5; --soluk: #a3adba; --cizgi: rgba(255,255,255,.13); --nBoy: 7px; --nBosluk: 4px; --nKalin: 2px; --nRenk: #39ff88; }
@@ -50,7 +50,32 @@
   #durbun::before, #durbun::after { content: ""; position: absolute; background: rgba(0,0,0,.9); }
   #durbun::before { left: 0; right: 0; top: calc(50% - .5px); height: 1px; }
   #durbun::after { top: 0; bottom: 0; left: calc(50% - .5px); width: 1px; }
-  #pano #yeni { font-size: 14px; color: #d3d9e2; margin: 0 0 6px; } #yeni b { color: var(--vurgu); }
+  #sekmeler { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 12px; }
+  #sekmeler button { font: inherit; text-align: left; color: var(--yazi); background: #1b222d; border: 1px solid var(--cizgi); border-radius: 12px; padding: 10px 15px; cursor: pointer; }
+  #sekmeler button:hover { background: #232c39; }
+  #sekmeler button[aria-pressed=true] { border-color: var(--vurgu); background: #2c2118; }
+  #sekmeler b { display: block; font-size: 16.5px; } #sekmeler span { font-size: 12.5px; color: var(--soluk); }
+  #pano[data-sekme=talim] [data-s]:not([data-s~=talim]), #pano[data-sekme=bot] [data-s]:not([data-s~=bot]), #pano[data-sekme=arkadas] [data-s]:not([data-s~=arkadas]) { display: none !important; }
+  .tl-ust { display: grid; grid-template-columns: 170px 1fr; gap: 16px; align-items: center; background: #0e1218; border: 1px solid var(--cizgi); border-radius: 12px; padding: 12px 16px; }
+  .tl-puan span { display: block; font-size: 12.5px; color: var(--soluk); } .tl-puan b { display: block; font-size: 40px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .tl-grafik { position: relative; min-height: 84px; display: flex; align-items: center; } #pano .tl-grafik p { font-size: 13.5px; color: var(--soluk); margin: 0; }
+  .tl-grafik svg { display: block; width: 100%; height: auto; } .tl-grafik .eks { font-size: 11px; fill: #8b95a4; } .tl-grafik .deg { font-size: 13px; font-weight: 700; fill: #fff; }
+  .tl-ip { position: absolute; top: -8px; transform: translateX(-50%); background: #2b3544; border-radius: 6px; padding: 2px 8px; font-size: 12px; white-space: nowrap; pointer-events: none; }
+  .tl-dersler { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 0; }
+  .tl-dersler button { position: relative; display: flex; flex-direction: column; min-height: 92px; font: inherit; text-align: left; color: var(--yazi); background: #1b222d; border: 1px solid var(--cizgi); border-radius: 10px; padding: 9px 12px 8px; cursor: pointer; }
+  .tl-dersler button:hover { background: #263040; border-color: rgba(255,255,255,.28); } .tl-dersler button:disabled { opacity: .45; cursor: default; }
+  .tl-dersler b { font-size: 15px; } .tl-dersler span { font-size: 12.5px; line-height: 1.3; color: var(--soluk); }
+  .tl-dersler .alt { display: flex; justify-content: space-between; align-items: flex-end; gap: 6px; margin-top: auto; padding-top: 6px; } .tl-dersler i { font-style: normal; font-size: 12px; color: #cdd4de; white-space: nowrap; }
+  .tl-dersler u { position: absolute; right: 9px; top: 9px; text-decoration: none; font-size: 11px; color: #ffc59b; border: 1px solid rgba(240,134,58,.5); border-radius: 6px; padding: 0 6px; }
+  .tl-dersler .gunluk { color: #16110c; background: var(--vurgu); border-color: var(--vurgu); } .tl-dersler .gunluk:hover { background: #ff9a50; } .tl-dersler .gunluk span { color: #3f2611; } .tl-dersler em { font-style: normal; font-weight: 700; margin-top: auto; }
+  #pano .tl-son { font-size: 13.5px; margin: 10px 2px 0; }
+  @media (max-width: 760px) { .tl-dersler { grid-template-columns: repeat(2, 1fr); } .tl-ust { grid-template-columns: 1fr; } #sekmeler span { display: none; } }
+  #talimKart { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); background: rgba(13,16,21,.9); border: 1px solid var(--cizgi); border-radius: 16px; padding: 20px 24px 16px; }
+  #talimKart p { margin: 0; } .tk-bas { display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; } .tk-sv { color: var(--soluk); font-weight: 500; } .tk-sv.yukari { color: #7be0a0; } .tk-sv.yukari::after { content: " ▲"; } .tk-sv.asagi { color: #ffb38a; } .tk-sv.asagi::after { content: " ▼"; }
+  .tk-puan { display: flex; align-items: baseline; gap: 10px; color: #cdd4de; } .tk-puan b { font-size: 60px; line-height: 1.15; font-weight: 700; color: #fff; } .tk-puan svg { margin-left: auto; align-self: center; }
+  .tk-sayi { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 8px 0 12px; } .tk-sayi span { display: block; font-size: 12px; color: var(--soluk); } .tk-sayi b { font-size: 17px; }
+  .tk-liste { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 28px; margin: 6px 0 12px; font-size: 14px; } .tk-liste div { display: grid; grid-template-columns: 1fr 34px 74px; } .tk-liste i { font-style: normal; color: var(--soluk); text-align: right; } .tk-liste b { text-align: right; }
+  #talimKart .tk-ogut { font-size: 16px; line-height: 1.4; background: rgba(240,134,58,.13); border-left: 3px solid var(--vurgu); border-radius: 0 8px 8px 0; padding: 9px 13px; } #talimKart .tk-ogut:empty { display: none; } #talimKart .tk-alt { font-size: 13px; color: var(--soluk); margin-top: 12px; } .tk-alt kbd { font: inherit; background: rgba(255,255,255,.14); border-radius: 5px; padding: 1px 6px; color: #fff; }
   #bombalar { position: absolute; right: 18px; bottom: 112px; display: flex; gap: 6px; }
   #bombalar span { background: rgba(13,16,21,.58); border: 1px solid transparent; border-radius: 8px; padding: 4px 10px 4px 5px; font-size: 12.5px; color: #d3d9e2; }
   #bombalar span.secili { border-color: var(--vurgu); color: #fff; }
@@ -145,30 +170,20 @@
   <div id="bombalar" hidden></div>
   <div id="mermi" class="pil"><span class="buyuk" id="m-sarjor">30</span><span class="kucuk" id="m-yedek">/ 90</span><div class="ad" id="m-ad">Balyoz</div></div>
   <div id="ipucu" class="pil"></div>
+  <div id="talimKart" hidden></div>
 </div>
 <div id="perde">
   <div id="pano">
-    <h1>Meydan <small>1v1 düello · sürüm 0.9.1</small></h1>
-    <p id="yeni"><b>Yeni:</b> kelebek bıçak: <kbd>3</kbd> ile çek, <kbd>F</kbd> ile çevir. Ayrıca bunnyhop (boşluğu basılı tut) ve üç arena: Burç, Han, Dam.</p>
-    <p id="aciklama">Bota karşı turlu 1v1. Her tur iki taraf karşı uçta doğar; rakibini indiren turu alır, hedef tura ilk ulaşan maçı kazanır. Antrenman alanında hareketi ve silahları rahatça deneyebilirsin.</p>
-    <div id="sonucKart" hidden><b></b><span></span><span></span></div>
-    <div class="secim">
-      <span>Zorluk</span><div class="secenek" id="sec-seviye"></div>
-      <span>Arena</span><div class="secenek" id="sec-arena"></div>
-      <span>Silah</span><div class="secenek" id="sec-duzen"></div>
-      <span>Maç</span><div class="secenek" id="sec-hedef"></div>
-      <span>Zıplama</span><div class="secenek" id="sec-zipla"></div>
-      <span>Tüfeğin</span><div class="secenek" id="sec-tufek"></div>
-      <span>Tabancan</span><div class="secenek" id="sec-tabanca"></div>
-      <span>Bıçağın</span><div class="secenek" id="sec-bicak"></div>
-      <span>Bombalar</span><div class="secenek" id="sec-bomba"></div>
+    <h1>Meydan <small>nişan talimi ve 1v1 · sürüm 0.10.0</small></h1>
+    <div id="sekmeler" role="group" aria-label="Ne oynamak istiyorsun?">
+      <button type="button" data-ad="talim"><b>Nişan talimi</b><span>tek başına, nişanını geliştir</span></button>
+      <button type="button" data-ad="bot"><b>Bota karşı</b><span>1v1 düello</span></button>
+      <button type="button" data-ad="arkadas"><b>Arkadaşınla</b><span>1v1, çevrim içi</span></button>
     </div>
-    <button id="duello" class="ana">Düelloya başla</button><button id="oyna" class="dugme buyukce">Antrenman alanı</button><button id="birak" class="dugme buyukce" hidden>Maçı bırak</button>
-    <label class="onay"><input type="checkbox" id="tam"> Tam ekranda oyna</label>
-    <div id="yukleme"><i></i></div>
-    <p id="uyari" hidden></p>
-    <h2>Arkadaşınla oyna (çevrim içi)</h2>
-    <div id="cevrim">
+    <div id="talim" data-s="talim"></div>
+    <p id="aciklama" data-s="bot arkadas">Bota karşı turlu 1v1. Her tur iki taraf karşı uçta doğar; rakibini indiren turu alır, hedef tura ilk ulaşan maçı kazanır. Antrenman alanında hareketi ve silahları rahatça deneyebilirsin.</p>
+    <div id="sonucKart" data-s="bot arkadas" hidden><b></b><span></span><span></span></div>
+    <div id="cevrim" data-s="arkadas">
       <p id="cv-durum">Oda kur, çıkan bağlantıyı arkadaşına yolla; o bağlantıyı açınca buluşursunuz. İki bilgisayar doğrudan birbirine bağlanır.</p>
       <div class="sira">
         <button id="cv-kur" class="dugme buyukce">Oda kur</button>
@@ -178,6 +193,21 @@
       </div>
       <div id="cv-oda" hidden><span>Oda kodu</span><b id="cv-kodGoster"></b><button id="cv-kopya" class="dugme">Bağlantıyı kopyala</button><input type="text" id="cv-link" readonly aria-label="Oda bağlantısı"></div>
     </div>
+    <div class="secim">
+      <span data-s="bot">Zorluk</span><div data-s="bot" class="secenek" id="sec-seviye"></div>
+      <span data-s="bot arkadas">Arena</span><div data-s="bot arkadas" class="secenek" id="sec-arena"></div>
+      <span data-s="bot arkadas">Silah</span><div data-s="bot arkadas" class="secenek" id="sec-duzen"></div>
+      <span data-s="bot arkadas">Maç</span><div data-s="bot arkadas" class="secenek" id="sec-hedef"></div>
+      <span data-s="bot arkadas">Zıplama</span><div data-s="bot arkadas" class="secenek" id="sec-zipla"></div>
+      <span>Tüfeğin</span><div class="secenek" id="sec-tufek"></div>
+      <span>Tabancan</span><div class="secenek" id="sec-tabanca"></div>
+      <span>Bıçağın</span><div class="secenek" id="sec-bicak"></div>
+      <span data-s="bot arkadas">Bombalar</span><div data-s="bot arkadas" class="secenek" id="sec-bomba"></div>
+    </div>
+    <button id="duello" class="ana" data-s="bot">Düelloya başla</button><button id="oyna" class="dugme buyukce" data-s="talim">Antrenman alanı</button><button id="birak" class="dugme buyukce" hidden>Maçı bırak</button>
+    <label class="onay"><input type="checkbox" id="tam"> Tam ekranda oyna</label>
+    <div id="yukleme"><i></i></div>
+    <p id="uyari" hidden></p>
     <h2>Tuşlar</h2>
     <ul class="tuslar">
       <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> yürü</li>
@@ -188,9 +218,9 @@
       <li><kbd>Sağ tık</kbd> dürbün (Kartal), saplama (bıçak)</li>
       <li>Bombalar açıksa: <kbd>4</kbd> sıradaki, <kbd>Z</kbd> ışık, <kbd>X</kbd> sis, <kbd>V</kbd> el bombası; basılı tut, bırakınca <kbd>Sol tık</kbd> uzağa, <kbd>Sağ tık</kbd> yakına atar</li>
       <li><kbd>R</kbd> doldur</li>
-      <li><kbd>F</kbd> silahı incele; kelebek bıçağı çevir</li>
+      <li><kbd>F</kbd> silahı incele; kelebek bıçağı çevir (basılı tut: durmadan)</li>
       <li><kbd>1</kbd> ana silah, <kbd>2</kbd> tabanca, <kbd>3</kbd> bıçak, <kbd>Q</kbd> son silah (antrenmanda <kbd>1</kbd>–<kbd>7</kbd>, bombalar <kbd>8</kbd> <kbd>9</kbd> <kbd>0</kbd>)</li>
-      <li><kbd>T</kbd> 60 saniyelik antrenman, <kbd>B</kbd> başa dön (antrenman alanında)</li>
+      <li>Nişan taliminde: <kbd>T</kbd> dersi yeniden başlat, <kbd>B</kbd> serbest alan, sonuç kartında <kbd>Enter</kbd> devam, <kbd>1</kbd>–<kbd>7</kbd> ders seç</li>
       <li><kbd>Esc</kbd> bu ekran (bota karşı oyun durur; arkadaşla maç sürer)</li>
     </ul>
     <p style="font-size:13.5px;color:var(--soluk)"><b>Bunnyhop:</b> koş, boşluğu basılı tut. Havadayken <kbd>W</kbd>’yi bırak: <kbd>A</kbd> basılıyken fareyi sola, <kbd>D</kbd> basılıyken sağa yumuşakça çevir; her sekişte yön değiştir. Doğru yaptıkça hızlanırsın, hızın altta yazar. Zıplarken mermi dağılır ve vurulunca hızın kırılır.</p>
@@ -198,18 +228,20 @@
     <div id="ayarlar"></div>
   </div>
 </div>
-<script src="s-5afe1d89/src/sim.js"></script>
-<script src="s-5afe1d89/src/harita.js"></script>
-<script src="s-5afe1d89/src/bomba.js"></script>
-<script src="s-5afe1d89/src/mac.js"></script>
-<script src="s-5afe1d89/src/bot.js"></script>
-<script src="s-5afe1d89/src/ses.js"></script>
-<script src="s-5afe1d89/src/ag/kodla.js"></script>
-<script src="s-5afe1d89/src/ag/tasima.js"></script>
-<script src="s-5afe1d89/src/ag/oda.js"></script>
-<script src="s-5afe1d89/src/ag/istemci.js"></script>
-<script src="s-5afe1d89/src/ag/bulus.js"></script>
-<script src="s-5afe1d89/src/ag/rtc.js"></script>
-<script type="module" src="s-5afe1d89/src/oyun.js"></script>
+<script src="s-0046290d/src/sim.js"></script>
+<script src="s-0046290d/src/harita.js"></script>
+<script src="s-0046290d/src/bomba.js"></script>
+<script src="s-0046290d/src/mac.js"></script>
+<script src="s-0046290d/src/bot.js"></script>
+<script src="s-0046290d/src/talim.js"></script>
+<script src="s-0046290d/src/talim_ekran.js"></script>
+<script src="s-0046290d/src/ses.js"></script>
+<script src="s-0046290d/src/ag/kodla.js"></script>
+<script src="s-0046290d/src/ag/tasima.js"></script>
+<script src="s-0046290d/src/ag/oda.js"></script>
+<script src="s-0046290d/src/ag/istemci.js"></script>
+<script src="s-0046290d/src/ag/bulus.js"></script>
+<script src="s-0046290d/src/ag/rtc.js"></script>
+<script type="module" src="s-0046290d/src/oyun.js"></script>
 </body>
 </html>

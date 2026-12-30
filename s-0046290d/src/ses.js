@@ -386,6 +386,15 @@
     doldu() { const t = ac.currentTime; hisirti(t, 0.035, 'bandpass', 2400, 1500, 2.5, 0.35, 1); hisirti(t + 0.09, 0.03, 'bandpass', 3200, 2200, 3, 0.3, 1); },
     silah() { const t = ac.currentTime; hisirti(t, 0.09, 'bandpass', 900, 2200, 1.2, 0.16, 1); },
     incele() { const t = ac.currentTime; hisirti(t, 0.15, 'bandpass', 600, 1500, 0.8, 0.07, 1); hisirti(t + 0.11, 0.05, 'bandpass', 2000, 1300, 2, 0.05, 1); },   // silah elde çevrilirken kumaş hışırtısı ve hafif tıkırtı (kısık)
+    // Kelebek bıçak elde çevrilirken: 'ac' sap ya da namlu açılıp durdurucuya vurur (tiz tık), 'kap' kapanıp vurur (tok tık), 'savur' havaya atılır, 'tut' ele düşer
+    kelebek(ad) {
+      const t = ac.currentTime, r = 0.94 + Math.random() * 0.12;
+      if (ad === 'ac') { hisirti(t, 0.016, 'highpass', 5600, 3800, 0.7, 0.15, 1); ton(t, 0.055, 'triangle', 3100 * r, 3060 * r, 0.055); ton(t, 0.045, 'sine', 4700 * r, 4640 * r, 0.035); ton(t, 0.028, 'sine', 960, 520, 0.06); }
+      else if (ad === 'kap') { hisirti(t, 0.02, 'bandpass', 2400 * r, 1400, 1.4, 0.22, 1); ton(t, 0.05, 'triangle', 900 * r, 860 * r, 0.09); ton(t, 0.03, 'triangle', 1850 * r, 1790 * r, 0.05); ton(t, 0.035, 'sine', 380, 210, 0.1); }
+      else if (ad === 'es') hisirti(t, 0.12, 'bandpass', 900 * r, 2400 * r, 1.1, 0.045, 1);
+      else if (ad === 'savur') hisirti(t, 0.17, 'bandpass', 650, 2600, 1, 0.08, 1.1);
+      else { hisirti(t, 0.05, 'lowpass', 950, 300, 0.6, 0.18, 0.8); hisirti(t, 0.02, 'bandpass', 2900 * r, 1700, 1.4, 0.14, 1); ton(t, 0.045, 'triangle', 2150 * r, 2060 * r, 0.05); }
+    },
     bitti() { const t = ac.currentTime; ton(t, 0.16, 'triangle', 660, 660, 0.25); ton(t + 0.17, 0.3, 'triangle', 880, 880, 0.25); },
     aci(g) { const t = ac.currentTime, k = 0.5 + 0.5 * Math.min(1, g / 60); ton(t, 0.12, 'sine', 150, 60, 0.5 * k); hisirti(t, 0.07, 'lowpass', 700, 200, 0.7, 0.4 * k, 0.8); ton(t + 0.02, 0.25, 'sine', 2600, 2400, 0.05 * k); },   // mermi yedin
     pim() { const t = ac.currentTime; hisirti(t, 0.03, 'bandpass', 3600, 2600, 3, 0.26, 1); ton(t + 0.01, 0.05, 'triangle', 4300, 3900, 0.07); hisirti(t + 0.13, 0.025, 'bandpass', 5200, 4200, 4, 0.2, 1); ton(t + 0.13, 0.11, 'sine', 5400, 5250, 0.05); },   // halka çekilir, pim çıkar
