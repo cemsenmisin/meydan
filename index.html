@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meydan: nişan talimi ve 1v1</title>
 <link rel="icon" href="data:,">
-<script type="importmap">{"imports":{"three":"./s-200cadc3/kutuphane/three/build/three.module.js","three/addons/":"./s-200cadc3/kutuphane/three/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./s-04590a55/kutuphane/three/build/three.module.js","three/addons/":"./s-04590a55/kutuphane/three/examples/jsm/"}}</script>
 <script>window.MEYDAN_KOK = 'varlik/'; if (/[?&]test=1/.test(location.search)) window.__meydanTest = true;</script>
 <style>
   :root { --vurgu: #f0863a; --yazi: #eef1f5; --soluk: #a3adba; --cizgi: rgba(255,255,255,.13); --nBoy: 7px; --nBosluk: 4px; --nKalin: 2px; --nRenk: #39ff88; }
@@ -176,11 +176,11 @@
 </div>
 <div id="perde">
   <div id="pano">
-    <h1>Meydan <small>nişan talimi ve 1v1 · sürüm 0.11.0</small></h1>
+    <h1>Meydan <small>nişan talimi, 1v1 ve 2v2 · sürüm 0.12.0</small></h1>
     <div id="sekmeler" role="group" aria-label="Ne oynamak istiyorsun?">
       <button type="button" data-ad="talim"><b>Nişan talimi</b><span>tek başına, nişanını geliştir</span></button>
       <button type="button" data-ad="bot"><b>Bota karşı</b><span>1v1 ya da 2v2</span></button>
-      <button type="button" data-ad="arkadas"><b>Arkadaşınla</b><span>1v1, çevrim içi</span></button>
+      <button type="button" data-ad="arkadas"><b>Arkadaşınla</b><span>1v1 ya da 2v2, çevrim içi</span></button>
     </div>
     <div id="talim" data-s="talim"></div>
     <p id="aciklama" data-s="bot arkadas">Bota karşı turlu 1v1. Her tur iki taraf karşı uçta doğar; rakibini indiren turu alır, hedef tura ilk ulaşan maçı kazanır. Antrenman alanında hareketi ve silahları rahatça deneyebilirsin.</p>
@@ -197,6 +197,7 @@
     </div>
     <div class="secim">
       <span data-s="bot">Oyun</span><div data-s="bot" class="secenek" id="sec-kisi"></div>
+      <span data-s="arkadas">Oyun</span><div data-s="arkadas" class="secenek" id="sec-oda"></div>
       <span data-s="bot">Zorluk</span><div data-s="bot" class="secenek" id="sec-seviye"></div>
       <span data-s="bot arkadas">Arena</span><div data-s="bot arkadas" class="secenek" id="sec-arena"></div>
       <span data-s="bot arkadas">Silah</span><div data-s="bot arkadas" class="secenek" id="sec-duzen"></div>
@@ -231,20 +232,20 @@
     <div id="ayarlar"></div>
   </div>
 </div>
-<script src="s-200cadc3/src/sim.js"></script>
-<script src="s-200cadc3/src/harita.js"></script>
-<script src="s-200cadc3/src/bomba.js"></script>
-<script src="s-200cadc3/src/mac.js"></script>
-<script src="s-200cadc3/src/bot.js"></script>
-<script src="s-200cadc3/src/talim.js"></script>
-<script src="s-200cadc3/src/talim_ekran.js"></script>
-<script src="s-200cadc3/src/ses.js"></script>
-<script src="s-200cadc3/src/ag/kodla.js"></script>
-<script src="s-200cadc3/src/ag/tasima.js"></script>
-<script src="s-200cadc3/src/ag/oda.js"></script>
-<script src="s-200cadc3/src/ag/istemci.js"></script>
-<script src="s-200cadc3/src/ag/bulus.js"></script>
-<script src="s-200cadc3/src/ag/rtc.js"></script>
-<script type="module" src="s-200cadc3/src/oyun.js"></script>
+<script src="s-04590a55/src/sim.js"></script>
+<script src="s-04590a55/src/harita.js"></script>
+<script src="s-04590a55/src/bomba.js"></script>
+<script src="s-04590a55/src/mac.js"></script>
+<script src="s-04590a55/src/bot.js"></script>
+<script src="s-04590a55/src/talim.js"></script>
+<script src="s-04590a55/src/talim_ekran.js"></script>
+<script src="s-04590a55/src/ses.js"></script>
+<script src="s-04590a55/src/ag/kodla.js"></script>
+<script src="s-04590a55/src/ag/tasima.js"></script>
+<script src="s-04590a55/src/ag/oda.js"></script>
+<script src="s-04590a55/src/ag/istemci.js"></script>
+<script src="s-04590a55/src/ag/bulus.js"></script>
+<script src="s-04590a55/src/ag/rtc.js"></script>
+<script type="module" src="s-04590a55/src/oyun.js"></script>
 </body>
 </html>

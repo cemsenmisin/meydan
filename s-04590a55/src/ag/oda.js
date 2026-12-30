@@ -33,6 +33,7 @@
     fazla: 12,           // kuyruk bundan uzunsa birleştirme başlar
     yetisme: 4,          // bir tikte en çok tüketilen komut
     acMaks: 32,          // bu kadar tik üst üste komut gelmezse oyuncu durur (son komut sonsuza kadar tekrarlanmaz)
+    bot: null,           // bot koltukları: { sıra numarası: (mac, sıra, öncekiTikinOlayları) => komut }. Botun bağlantısı yoktur; bakışını kendi çevirir, bugünü görür (geri alınmaz)
     olayMaks: 4000,      // onaylanmamış olay bu sayıyı geçerse bağlantı ölü sayılır
     saat: null           // ms saati (performance.now gibi); verilmezse tik sayacından
   };
@@ -52,6 +53,7 @@
     const S = Object.assign({}, VARSAYILAN, sec), m = MAC.yeni(S.harita, S.A, S.secenek), n = m.o.length;
     const P = m.o.map((_, i) => oyuncuYeni(i)), E = [], olaylar = [], komutlar = P.map(p => p.k), aciEski = P.map(() => null), yolZ = new Float64Array(GZ);
     const oda = { mac: m, tik: 0, bekliyor: true, sec: S };
+    const botlar = P.map((_, i) => (S.bot && S.bot[i]) || null);
     let olayNo = 0, birikim = 0, sonAdimZ = 0, olcTik = 0;   // olcTik: oda en son durakladıktan sonraki ilk tik; daha eski onaylar ping ölçmez
     const saat = S.saat || (() => oda.tik * TIK_MS);
 
@@ -191,8 +193,8 @@
       oda.tik++;
       const z = saat(); if (z - sonAdimZ > DURAK_MS) olcTik = oda.tik; sonAdimZ = z;
       for (const p of P) if (p.hat) p.hat.islet(0);
-      for (const p of P) sec1(p);
-      if (oda.bekliyor && (!S.beklet || P.every(p => p.basladi))) oda.bekliyor = false;
+      for (const p of P) if (!botlar[p.i]) sec1(p);
+      if (oda.bekliyor && (!S.beklet || P.every(p => p.basladi || botlar[p.i]))) oda.bekliyor = false;
       if (!oda.bekliyor && m.evre !== 'bitti') {
         for (let i = 0; i < n; i++) {
           const k = P[i].k, q = m.o[i]; aciEski[i] = null;
@@ -200,6 +202,7 @@
           q.yaw = k.yaw; q.pitch = k.pitch;
           if (k.atesBas && k.aci) { aciEski[i] = k.aci; q.yaw = k.aci[0]; q.pitch = k.aci[1]; }   // tıklandığı andaki bakış (oyun.js tik() ile aynı)
         }
+        for (let i = 0; i < n; i++) if (botlar[i]) komutlar[i] = botlar[i](m, i, E);
         E.length = 0;
         MAC.adim(m, komutlar, TIK, E);
         for (let i = 0; i < n; i++) { const a = aciEski[i], q = m.o[i]; if (a && q.yaw === a[0] && q.pitch === a[1]) { q.yaw = P[i].k.yaw; q.pitch = P[i].k.pitch; } }

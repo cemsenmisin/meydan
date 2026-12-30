@@ -324,7 +324,7 @@ export class Silahlar {
     const D = this.d, G = this.g, no = el && el.no >= 0 && !((el.durbun || 0) > 0.6) ? this.gorunum(el.no) : -1;
     D.zaman += dt; D.sonAtis += dt; D.bicakT += dt; D.bos += dt; D.atT += dt;
     if (no !== this.no) {   // gizlenme (dürbün, ölüm) silah değişimi sayılmaz: dürbünlü atışın geri tepmesi dürbün kapanınca görünsün
-      if (this.no >= 0) this.model[this.no].grup.visible = false; this.no = no;
+      if (this.no >= 0) this.model[this.no].grup.visible = false; this.kel.izGizle(); this.no = no;
       if (no >= 0) { this.model[no].grup.visible = true; if (no !== this.sonNo) { D.geri = D.geriV = D.kalk = D.kalkV = D.yan = D.don = D.inW = D.pimW = D.pimT = 0; D.atT = 9; D.kelW = 0; D.kelCek = false; } this.sonNo = no; }
     }
     this.kollar.kok.visible = no >= 0; this.alev.visible = false; this.isik.intensity = 0;

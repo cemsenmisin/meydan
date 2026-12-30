@@ -3,7 +3,7 @@
 import CIZIM from './g/cizim.js';
 (async function () {
   'use strict';
-  const $ = id => document.getElementById(id), TEST = !!window.__meydanTest, TIK = SIM.TIK, DER = Math.PI / 180, SURUM = '0.10.0+0046290d', KOK = window.MEYDAN_KOK || 'varlik/';
+  const $ = id => document.getElementById(id), TEST = !!window.__meydanTest, TIK = SIM.TIK, DER = Math.PI / 180, SURUM = '0.12.0+04590a55', KOK = window.MEYDAN_KOK || 'varlik/';
   const tuval = $('tuval'), perde = $('perde');
   const POLIGON = HARITA.poligon(), ARENA = { harman: HARITA.harman(), carsi: HARITA.carsi(), burc: HARITA.burc(), han: HARITA.han(), dam: HARITA.dam() }, A = Object.assign({}, SIM.AYAR);
   const ARENA_AD = { harman: ['Harman', 'açık nişan'], carsi: ['Çarşı', 'siperli, yakın'], burc: ['Burç', 'uzun menzil'], han: ['Han', 'dar ve hızlı'], dam: ['Dam', 'çatıdan çatıya'] };
@@ -14,7 +14,7 @@ import CIZIM from './g/cizim.js';
   let harita = POLIGON, mod = 'poligon', m = null, bot = null, macSonuc = null, ben = 0;   // mod: 'poligon' (antrenman alanı), 'duello' (bota karşı), 'cevrim' (arkadaşla); ben: maçtaki sıram
 
   // ---------- tercihler (bu tarayıcıda saklanır) ----------
-  const VARSAYILAN = { hassas: 2, fov: 90, ses: 0.6, teker: false, oto: false, tam: false, olcek: 1, grafik: 'oto', sars: 1, nisan: { boy: 7, bosluk: 4, kalin: 2, renk: '#39ff88', nokta: false }, ayar: {}, rekor: 0, duello: { seviye: 'orta', duzen: 'tufek', hedef: 9, tufek: 0, tabanca: 1, arena: 'harman', zipla: 'serbest', bomba: false, bicak: 1 } };   // bicak: eldeki bıçağın görünümü (0 klasik, 1 kelebek); oyunu etkilemez
+  const VARSAYILAN = { hassas: 2, fov: 90, ses: 0.6, teker: false, oto: false, tam: false, olcek: 1, grafik: 'oto', sars: 1, nisan: { boy: 7, bosluk: 4, kalin: 2, renk: '#39ff88', nokta: false }, ayar: {}, rekor: 0, duello: { seviye: 'orta', duzen: 'tufek', hedef: 9, tufek: 0, tabanca: 1, arena: 'harman', zipla: 'serbest', bomba: false, bicak: 1, kisi: 2, oda: 2 } };   // kisi: bota karşı 2 (1v1) ya da 4 (2v2, üç bot); oda: çevrim içi 2 (1v1) ya da 4 (iki arkadaş iki bota karşı); bicak: eldeki bıçağın görünümü (0 klasik, 1 kelebek); oyunu etkilemez
   const SAKLA_AD = 'meydan2';   // 0.8 ve öncesi 'meydan1'e yazardı: açık kalmış eski bir sekme yeni seçimleri silmesin diye ayrıldı; yeni kayıt yoksa eskisi okunur
   const TERCIH_SURUM = 9;   // saklanan tercihlerin düzeni. 9'dan eski kayıtlarda bombalar kendiliğinden açıktı: seçim sayılmaz
   const HEDEFLER = [5, 9, 13, 16];
@@ -33,7 +33,7 @@ import CIZIM from './g/cizim.js';
       olcek: sinirla(h.olcek, 0.5, 1, V.olcek), grafik: h.grafik === 'oto' || varMi(GRAFIK, h.grafik) ? h.grafik : V.grafik, sars: sinirla(h.sars, 0, 1.5, V.sars), rekor: sinirla(h.rekor, 0, 9999, 0), ayar: {},
       nisan: { boy: sinirla(n.boy, 0, 40, V.nisan.boy), bosluk: sinirla(n.bosluk, 0, 30, V.nisan.bosluk), kalin: sinirla(n.kalin, 1, 8, V.nisan.kalin), renk: /^#[0-9a-f]{6}$/i.test(n.renk || '') ? n.renk : V.nisan.renk, nokta: n.nokta === true },
       duello: { seviye: varMi(BOT.SEVIYE, d.seviye) ? d.seviye : V.duello.seviye, duzen: varMi(MAC.DUZEN, d.duzen) ? d.duzen : V.duello.duzen, hedef: HEDEFLER.includes(d.hedef) ? d.hedef : V.duello.hedef,
-        tufek: MAC.SINIF.tufek.includes(d.tufek) ? d.tufek : V.duello.tufek, tabanca: MAC.SINIF.tabanca.includes(d.tabanca) ? d.tabanca : V.duello.tabanca, arena: varMi(ARENA, d.arena) ? d.arena : V.duello.arena, zipla: varMi(SIM.ZIPLA, d.zipla) ? d.zipla : V.duello.zipla, bomba: h.s >= TERCIH_SURUM && d.bomba === true, bicak: d.bicak === 0 ? 0 : 1 }, s: TERCIH_SURUM
+        tufek: MAC.SINIF.tufek.includes(d.tufek) ? d.tufek : V.duello.tufek, tabanca: MAC.SINIF.tabanca.includes(d.tabanca) ? d.tabanca : V.duello.tabanca, arena: varMi(ARENA, d.arena) ? d.arena : V.duello.arena, zipla: varMi(SIM.ZIPLA, d.zipla) ? d.zipla : V.duello.zipla, bomba: h.s >= TERCIH_SURUM && d.bomba === true, bicak: d.bicak === 0 ? 0 : 1, kisi: d.kisi === 4 ? 4 : 2, oda: d.oda === 4 ? 4 : 2 }, s: TERCIH_SURUM
     };
     for (const [k, , min, max] of AYARLAR) if (h.ayar && typeof h.ayar[k] === 'number' && (h.s >= TERCIH_SURUM || !(k in SIM.ZIPLA.serbest.ek))) t.ayar[k] = sinirla(h.ayar[k], min, max, SIM.AYAR[k]);
     return t;
@@ -256,7 +256,9 @@ import CIZIM from './g/cizim.js';
   const sv = { sars: 0, dus: 0, nisAci: 0, nisHiz: 0 }, kam = [0, 0];   // sars: atışın kamerayı kısa süre yukarı itmesi (yalnız görüntü); nis*: keskin nişancının yavaş geri tepmesi
   let korSon = 0;   // arkadaşla maçta ışık bombasının ekranda biteceği an (gerçek saat, ms): haber hattın gecikmesi kadar geç gelir, tahmin edilen körlük ise sunucuyla aynı anda biter; ekran yine de tam süre beyaz kalır
   let onceGoz = [0, 0, 0], kizar = 0, hasarYer = null, hasarT = -9, olumT = -9, sonSay = 0, sonOn = false, sonFov = 90;
-  const onceRakip = [0, 0, 0];
+  const onceK = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];   // her oyuncunun bir önceki tikteki yeri (tikler arasında akıcı çizim)
+  let botlar = [], izlenen = -1;   // izlenen: 2v2'de ölünce gözünden bakılan takım arkadaşı
+  const dortlu = () => !!m && m.o.length > 2, kisiNo = i => (dortlu() ? 10 + i : RAKIP_ID);   // çizicideki kişi numarası
 
   function gorunumSifirla() { onceGoz = SIM.goz(o, A, true); kam[0] = kam[1] = 0; sv.sars = sv.dus = sv.nisAci = sv.nisHiz = 0; }
   function dunyaSec(h) {
@@ -268,7 +270,7 @@ import CIZIM from './g/cizim.js';
   function kipGoster() {   // göstergenin kipe göre görünen parçaları
     const d = mod !== 'poligon';
     $('skor').hidden = !d; $('can').hidden = !d; $('ipucu').hidden = d; $('bombalar').hidden = d && !!m && !m.sc.bomba; if (d) $('sure').hidden = true;
-    $('s-rakip').textContent = mod === 'cevrim' ? 'Arkadaşın' : 'Bot';
+    $('s-rakip').textContent = mod === 'cevrim' ? 'Arkadaşın' : 'Bot'; $('skor').firstElementChild.textContent = 'Sen'; gTakim = '';
     $('duyuru').hidden = true;
   }
   function poligonaGec() {
@@ -285,8 +287,8 @@ import CIZIM from './g/cizim.js';
     const h = ARENA[d.arena] || ARENA.harman;
     mod = 'duello'; macSonuc = null; ben = 0; macZipla = d.zipla; SIM.ayarKur(A, d.zipla, tercih.ayar); dunyaSec(h);
     BOT.agKur(h);   // yürüme ağı arenanın ilk maçında kurulur (bir kerelik)
-    m = MAC.yeni(h, A, { hedef: d.hedef, duzen: d.duzen, tohum, bomba: d.bomba, secim: [{ tufek: d.tufek, tabanca: d.tabanca }, 'rastgele'] }); m.sek = sekSesi;   // bot her tur kendi tüfeğini ve tabancasını seçer
-    bot = BOT.yeni(d.seviye, (tohum ^ 0x5bd1e995) >>> 0);
+    m = MAC.yeni(h, A, { hedef: d.hedef, duzen: d.duzen, tohum, bomba: d.bomba, oyuncu: d.kisi, secim: [{ tufek: d.tufek, tabanca: d.tabanca }, 'rastgele', 'rastgele', 'rastgele'] }); m.sek = sekSesi;   // bot her tur kendi tüfeğini ve tabancasını seçer
+    botlar = m.o.map((x, i) => (i ? BOT.yeni(d.seviye, ((tohum ^ 0x5bd1e995) + (i - 1) * 7919) >>> 0) : null)); bot = botlar[1];
     o = m.o[0]; talimKapat(); S = { atis: 0, isabet: 0, kafa: 0, oldurme: 0 };
     turBasiGorunum();
     kipGoster(); menuGuncelle();
@@ -294,13 +296,14 @@ import CIZIM from './g/cizim.js';
   }
   function turBasiGorunum() {
     gorunumSifirla();
-    const q = m.o[1 - ben]; onceRakip[0] = q.p[0]; onceRakip[1] = q.p[1]; onceRakip[2] = q.p[2];
+    m.o.forEach((q, i) => { for (let j = 0; j < 3; j++) onceK[i][j] = q.p[j]; }); izlenen = -1;
     kizar = 0; hasarYer = null; olumT = -9; korSon = 0; SES.cinDur(); sonSay = Math.ceil(m.sure); sonOn = false;
     oncekiSilah = o.elde && o.elde.length > 1 ? o.elde[1] : o.silah;
     CIZIM.temizle(false);
   }
   const macSuruyor = () => mod !== 'poligon' && !!m && m.evre !== 'bitti';
-  const rakipAd = () => (mod === 'cevrim' ? 'Arkadaşın' : BOT.SEVIYE[bot.seviye].ad + ' bot');
+  const rakipAd = () => (mod === 'cevrim' ? (dortlu() ? 'Botlar' : 'Arkadaşın') : BOT.SEVIYE[bot.seviye].ad + (dortlu() ? ' botlar' : ' bot'));
+  const kisiAd = i => (i === ben ? 'Sen' : ((i ^ ben) & 1) === 0 ? (mod === 'cevrim' ? 'Arkadaşın' : 'Takım arkadaşın') : 'Rakip ' + ((i >> 1) + 1));   // 2v2
 
   // ---------- girdi ----------
   const tus = new Set();
@@ -468,11 +471,12 @@ import CIZIM from './g/cizim.js';
   }
   const yuzde = (a, b) => (b ? Math.round(100 * a / b) : 0);
   function menuGuncelle() {
+    { const z = $('sec-seviye'), y = tercih.duello.oda === 4 ? 'bot arkadas' : 'bot'; if (z.dataset.s !== y) z.dataset.s = z.previousElementSibling.dataset.s = y; }   // botların zorluğu, çevrim içi 2v2'de de seçilir
     if (panelKural && panelKural !== botKurali()) panelKur();   // kural değişti: panel yeni kuralın değerlerini göstersin
     const suruyor = macSuruyor(), d = tercih.duello, bagli = ag.durum === 'acik', ev = ag.rol === 'ev', ana = $('duello');
     let yazi = ana.textContent, kapali = !hazir;
     if (hazir && bagli) {
-      if (mod === 'cevrim' && suruyor) yazi = 'Maça dön (' + m.skor[ben] + ' : ' + m.skor[1 - ben] + ')';
+      if (mod === 'cevrim' && suruyor) yazi = 'Maça dön (' + m.skor[ben] + ' : ' + m.skor[ben ^ 1] + ')';
       else if (ev) { yazi = kalanUygun() ? 'Maça kaldığı yerden devam et (' + ag.kalan.skor[0] + ' : ' + ag.kalan.skor[1] + ')' : macSonuc ? 'Yeni maçı başlat' : 'Maçı başlat'; kapali = !ag.karsi || ag.uyumsuz; }
       else if (ag.bekleyen) yazi = 'Maça gir';
       else { yazi = 'Ev sahibinin maçı başlatması bekleniyor'; kapali = true; }
@@ -491,7 +495,7 @@ import CIZIM from './g/cizim.js';
     if (macSonuc) {
       const r = macSonuc, b = r.ist[r.ben], k = r.ist[1 - r.ben], kazandim = r.kazanan === r.ben;
       kart.className = kazandim ? 'kazandi' : 'kaybetti';
-      kart.children[0].textContent = (kazandim ? 'Maçı kazandın' : r.cevrim ? 'Maçı arkadaşın aldı' : 'Maçı bot aldı') + ' · ' + r.skor[r.ben] + ' : ' + r.skor[1 - r.ben];
+      kart.children[0].textContent = (kazandim ? (r.takim ? 'Maçı kazandınız' : 'Maçı kazandın') : r.takim ? 'Maçı rakip takım aldı' : r.cevrim ? 'Maçı arkadaşın aldı' : 'Maçı bot aldı') + ' · ' + r.skor[r.ben] + ' : ' + r.skor[1 - r.ben];
       kart.children[1].textContent = 'Sen: isabet %' + yuzde(b.isabet, b.atis) + ' · kafadan %' + yuzde(b.kafa, b.isabet) + ' · verdiğin hasar ' + Math.round(b.hasar) + ' · ' + b.atis + ' atış';
       kart.children[2].textContent = r.rakipAd + ': isabet %' + yuzde(k.isabet, k.atis) + ' · kafadan %' + yuzde(k.kafa, k.isabet) + ' · verdiği hasar ' + Math.round(k.hasar) + ' · ' + k.atis + ' atış';
     }
@@ -500,7 +504,9 @@ import CIZIM from './g/cizim.js';
         : ev ? 'Arkadaşın bağlı. Arena, silah düzeni, maç uzunluğu, zıplama ve bombaları sen seçersin; tüfek ve tabancasını herkes kendi seçer. Zorluk yalnız bota karşı geçerlidir.'
           : 'Ev sahibine bağlısın. Arena, silah düzeni, maç uzunluğu, zıplama ve bombaları o seçer; tüfek ve tabanca seçimin senindir.')
       : suruyor
-        ? 'Maç durdu. ' + m.harita.ad + ' arenasında ' + BOT.SEVIYE[bot.seviye].ad + ' bota karşı ' + MAC.DUZEN[m.sc.duzen].ad.toLowerCase() + ', ' + ZIPLA_YAZI[macZipla] + ', ilk ' + m.sc.hedef + ' turu alan kazanır. Aşağıdaki seçimler yeni maçta geçerli olur.'
+        ? 'Maç durdu. ' + m.harita.ad + ' arenasında ' + BOT.SEVIYE[bot.seviye].ad + (dortlu() ? ' botlarla 2v2, ' : ' bota karşı ') + MAC.DUZEN[m.sc.duzen].ad.toLowerCase() + ', ' + ZIPLA_YAZI[macZipla] + ', ilk ' + m.sc.hedef + ' turu alan kazanır. Aşağıdaki seçimler yeni maçta geçerli olur.'
+        : sekme === 'arkadas' && d.oda === 4 ? 'Çevrim içi 2v2: sen ve arkadaşın bir takım, karşınızda iki bot. Odayı kuran arenayı, silahı ve botların zorluğunu seçer. Bomba yoktur, birbirinizi vuramazsınız; önce sen inersen arkadaşını izlersin.'
+        : sekme === 'bot' && d.kisi === 4 ? 'Turlu 2v2: sen ve bir bot, iki bota karşı. Rakip takımın ikisi de inince tur sizindir; önce sen inersen takım arkadaşını izlersin. Bomba yoktur, takım arkadaşın vurulmaz.'
         : 'Turlu 1v1: her tur iki taraf karşı uçta doğar; rakibini indiren turu alır, ilk ' + d.hedef + ' turu alan maçı kazanır. Bota karşı hemen oynayabilir ya da aşağıdan oda kurup arkadaşını çağırabilirsin.';
     cevrimGoster();
   }
@@ -536,11 +542,11 @@ import CIZIM from './g/cizim.js';
     try {
       const k = JSON.parse(sessionStorage.getItem(KALAN_SAKLA) || 'null'), tam = (x, ust) => Number.isInteger(x) && x >= 0 && x < ust;
       return k && Array.isArray(k.skor) && k.skor.length === 2 && tam(k.skor[0], 100) && tam(k.skor[1], 100) && tam(k.tur, 1000) && typeof k.arena === 'string' && typeof k.duzen === 'string' && tam(k.hedef, 100) && typeof k.an === 'number'
-        ? { skor: [k.skor[0], k.skor[1]], tur: k.tur, arena: k.arena, duzen: k.duzen, zipla: varMi(SIM.ZIPLA, k.zipla) ? k.zipla : 'klasik', bomba: k.bomba === true, hedef: k.hedef, an: k.an } : null;
+        ? { skor: [k.skor[0], k.skor[1]], tur: k.tur, arena: k.arena, duzen: k.duzen, zipla: varMi(SIM.ZIPLA, k.zipla) ? k.zipla : 'klasik', bomba: k.bomba === true, kisi: k.kisi === 4 ? 4 : 2, hedef: k.hedef, an: k.an } : null;
     } catch (e) { return null; }
   };
   const evMac = () => (ag.rol === 'ev' && ag.oda ? ag.oda.mac : null);   // ev sahibinde yetkili maç: sekme gizliyken de yürür (ekrandaki kopyası kare döngüsüyle güncellenir, geride kalabilir)
-  const kalanSimdi = () => { const y = evMac(); return { skor: y.skor.slice(), tur: y.tur + (y.evre === 'ara' ? 1 : 0), arena: ag.sonAyar.arena, duzen: ag.sonAyar.duzen, zipla: ag.sonAyar.zipla, bomba: ag.sonAyar.bomba, hedef: ag.sonAyar.hedef, an: Date.now() }; };
+  const kalanSimdi = () => { const y = evMac(); return { skor: y.skor.slice(0, 2), kisi: ag.sonAyar.kisi, tur: y.tur + (y.evre === 'ara' ? 1 : 0), arena: ag.sonAyar.arena, duzen: ag.sonAyar.duzen, zipla: ag.sonAyar.zipla, bomba: ag.sonAyar.bomba, hedef: ag.sonAyar.hedef, an: Date.now() }; };
   // Ev sahibi süren maçın skorunu iki saniyede bir saklar (oda saatinden çağrılır: sekme gizliyken de çalışır). Maç bittiyse saklı skor silinir.
   // Maçın sonucu belli mi: bitmiş, ya da son tur kazanılmış (skor hedefe ulaşmış; "bitti" evresi tur arasından 3,5 sn sonra gelir).
   const macKarar = y => y.evre === 'bitti' || (y.sc.hedef > 0 && Math.max(y.skor[0], y.skor[1]) >= y.sc.hedef);
@@ -554,7 +560,7 @@ import CIZIM from './g/cizim.js';
   const odaBaglantisi = () => location.href.split('#')[0] + '#' + ag.kod;
   function ayarDuzelt(a) {   // maç ayarı: karşıdan gelen değerlerden yalnız bilinenler kabul edilir
     if (!a || typeof a !== 'object') return null;
-    const r = { arena: varMi(ARENA, a.arena) ? a.arena : 'harman', duzen: varMi(MAC.DUZEN, a.duzen) ? a.duzen : 'tufek', hedef: HEDEFLER.includes(a.hedef) ? a.hedef : 9, tohum: (a.tohum >>> 0) || 1, no: (a.no | 0) & 255, ayar: {}, zipla: varMi(SIM.ZIPLA, a.zipla) ? a.zipla : 'klasik', bomba: a.bomba === true,
+    const r = { arena: varMi(ARENA, a.arena) ? a.arena : 'harman', duzen: varMi(MAC.DUZEN, a.duzen) ? a.duzen : 'tufek', hedef: HEDEFLER.includes(a.hedef) ? a.hedef : 9, tohum: (a.tohum >>> 0) || 1, no: (a.no | 0) & 255, kisi: a.kisi === 4 ? 4 : 2, seviye: varMi(BOT.SEVIYE, a.seviye) ? a.seviye : 'orta', ayar: {}, zipla: varMi(SIM.ZIPLA, a.zipla) ? a.zipla : 'klasik', bomba: a.bomba === true,
       secim: [secimDuzelt(a.secim && a.secim[0]), secimDuzelt(a.secim && a.secim[1])] };
     for (const [k, , min, max] of AYARLAR) if (a.ayar && typeof a.ayar[k] === 'number') r.ayar[k] = sinirla(a.ayar[k], min, max, SIM.AYAR[k]);
     if (Array.isArray(a.skor) && a.skor.length === 2 && a.skor.every(x => Number.isInteger(x) && x >= 0 && x < r.hedef)) {   // kopan maç kaldığı yerden
@@ -658,7 +664,7 @@ import CIZIM from './g/cizim.js';
     if (acik) try { bag.kontrol.gonder({ t: 'ayril' }); } catch (e) { /* kanal kapanmış */ }
     agKapat('', false, acik);
   }
-  const kalanUygun = () => { const k = ag.kalan, d = tercih.duello, gecen = k ? Date.now() - k.an : 0; return !!k && gecen < 20 * 60000 && gecen > -60000 && k.arena === d.arena && k.duzen === d.duzen && k.zipla === d.zipla && k.bomba === d.bomba && k.hedef === d.hedef && Math.max(k.skor[0], k.skor[1]) < k.hedef; };   // hedefe ulaşmış skor "yarıda" değildir
+  const kalanUygun = () => { const k = ag.kalan, d = tercih.duello, gecen = k ? Date.now() - k.an : 0; return !!k && gecen < 20 * 60000 && gecen > -60000 && k.arena === d.arena && k.duzen === d.duzen && k.zipla === d.zipla && k.bomba === (d.bomba && d.oda !== 4) && (k.kisi || 2) === d.oda && k.hedef === d.hedef && Math.max(k.skor[0], k.skor[1]) < k.hedef; };   // hedefe ulaşmış skor "yarıda" değildir
   function kontrolAl(n) {   // güvenilir kanaldan gelen ileti (karşı taraf yazdı: alanlar tek tek denetlenir)
     if (!n || typeof n !== 'object') return;
     if (n.t === 'ayril') { ag.karsiAyrildi = true; return; }
@@ -683,20 +689,23 @@ import CIZIM from './g/cizim.js';
     ag.macNo = (ag.macNo + 1) & 255;
     const k = kalanUygun() ? ag.kalan : null;   // yarıda kalan maç varsa (ve seçimler aynıysa) o skordan sürer
     if (!k) kalanYaz(null);   // saklı skor, maç bitene ya da bırakılana kadar silinmez: konuk girmeden bağlantı yine koparsa kaybolmasın
-    const a = ayarDuzelt({ arena: d.arena, duzen: d.duzen, hedef: d.hedef, tohum: TEST ? 77 : ((Math.random() * 0x7fffffff) | 0) + 1, no: ag.macNo, zipla: d.zipla, bomba: d.bomba, ayar: tercih.ayar, secim: [secimim(), ag.karsi ? ag.karsi.secim : null], skor: k ? k.skor : undefined, tur: k ? k.tur : undefined });
+    const a = ayarDuzelt({ arena: d.arena, duzen: d.duzen, hedef: d.hedef, tohum: TEST ? 77 : ((Math.random() * 0x7fffffff) | 0) + 1, no: ag.macNo, zipla: d.zipla, bomba: d.bomba && d.oda !== 4, kisi: d.oda, seviye: d.seviye, ayar: tercih.ayar, secim: [secimim(), ag.karsi ? ag.karsi.secim : null], skor: k ? k.skor : undefined, tur: k ? k.tur : undefined });
     agMacBitir();
     ag.bag.kontrol.gonder({ t: 'basla', ayar: a });
     agMacKur(a);
   }
   function agMacKur(a) {
-    const h = ARENA[a.arena], sec = { hedef: a.hedef, duzen: a.duzen, tohum: a.tohum, bomba: a.bomba, secim: a.secim, skor: a.skor, tur: a.tur }, saat = () => performance.now();
+    // 2v2'de koltuklar: 0 ev sahibi, 2 arkadaşı (aynı takım), 1 ve 3 botlar; botları ev sahibinin odası yürütür
+    const dort = a.kisi === 4, konukNo = dort ? 2 : 1, botKoltuk = no => { const b = BOT.yeni(a.seviye, ((a.tohum ^ 0x5bd1e995) + no * 7919) >>> 0); return (y, i, E) => BOT.adim(b, y, i, TIK, E); };
+    const h = ARENA[a.arena], sec = { hedef: a.hedef, duzen: a.duzen, tohum: a.tohum, bomba: a.bomba && !dort, oyuncu: a.kisi, secim: dort ? [a.secim[0], 'rastgele', a.secim[1], 'rastgele'] : a.secim, skor: a.skor, tur: a.tur }, saat = () => performance.now();
     agMacBitir(); ag.sonAyar = a;
     mod = 'cevrim'; macSonuc = null; macZipla = a.zipla; SIM.ayarKur(A, a.zipla, a.ayar); dunyaSec(h);
     ag.uc = kanal(ag.bag.oyun, a.no);
     if (ag.rol === 'ev') {
       ben = 0;
-      ag.oda = ODA.yeni({ harita: h, A, secenek: sec, saat });
-      ag.oda.bagla(1, ag.uc);
+      if (dort) BOT.agKur(h);
+      ag.oda = ODA.yeni({ harita: h, A, secenek: sec, saat, bot: dort ? { 1: botKoltuk(1), 3: botKoltuk(3) } : null });
+      ag.oda.bagla(konukNo, ag.uc);
       ag.c = ISTEMCI.yeni({ harita: h, A, ben: 0, tasima: ag.oda.yerelBagla(0, 'oto'), secenek: sec, saat });   // 'oto': ev sahibinin gecikmesi konuğunkine eşitlenir
       ag.odaSon = performance.now();
       ag.kalanSon = performance.now();
@@ -704,11 +713,11 @@ import CIZIM from './g/cizim.js';
       // Odanın saati ayrı bir işçiden gelir: sekme arka plana düşse de oda yürür (tarayıcı arka plandaki sayfanın kare döngüsünü durdurur).
       try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 4);'], { type: 'text/javascript' }))); w.onmessage = () => { if (ag.ilerlet) ag.ilerlet(); }; w.onerror = () => { if (ag.isci === w) ag.isci = null; };   // işçi engellendiyse (içerik güvenlik kuralı) oda kare döngüsünden yürür
         ag.isci = w; } catch (e) { ag.isci = null; }
-    } else { ben = 1; ag.c = ISTEMCI.yeni({ harita: h, A, ben: 1, tasima: ag.uc, secenek: sec, saat }); }
+    } else { ben = konukNo; ag.c = ISTEMCI.yeni({ harita: h, A, ben, tasima: ag.uc, secenek: sec, saat }); }
     m = ag.c.mac; m.sek = sekSesi; o = ag.c.ben; bot = null; talimKapat(); S = { atis: 0, isabet: 0, kafa: 0, oldurme: 0 };
     ag.bakis[0] = o.yaw; ag.bakis[1] = o.pitch; ag.sonGorT = 0; ag.atesGorT = null;
     turBasiGorunum(); kipGoster(); menuGuncelle();
-    duyur('Arkadaşın bekleniyor', 'İkiniz de maça girince ilk tur başlar. Zıplama kuralı: ' + ZIPLA_YAZI[macZipla] + '.', 3600);
+    duyur('Arkadaşın bekleniyor', (dort ? '2v2: ikiniz iki bota karşı. ' : '') + 'İkiniz de maça girince ilk tur başlar. Zıplama kuralı: ' + ZIPLA_YAZI[macZipla] + '.', 3600);
   }
   $('cv-kur').addEventListener('click', () => odaAc('ev'));
   $('cv-katil').addEventListener('click', () => odaAc('konuk', $('cv-kod').value));
@@ -725,8 +734,8 @@ import CIZIM from './g/cizim.js';
   const atisSay = [0, 0];
   const kulak = () => SIM.goz(o, A, false);
   const engelli = p => !BOT.gorunur(harita.kutular, kulak(), p[0], p[1], p[2]);
-  function rakipNamlu(q) {   // rakibin namlu ucunun dünyadaki yeri: mankenin elindeki silahtan, yoksa yaklaşık
-    const n = CIZIM.rakipNamlu(RAKIP_ID);
+  function rakipNamlu(q, no) {   // rakibin namlu ucunun dünyadaki yeri: mankenin elindeki silahtan, yoksa yaklaşık
+    const n = CIZIM.rakipNamlu(no);
     if (n) return n;
     const g = SIM.goz(q, A, false), cy = Math.cos(q.yaw * DER), sy = Math.sin(q.yaw * DER), cp = Math.cos(q.pitch * DER), sp = Math.sin(q.pitch * DER);
     return [g[0] + cp * cy * 30 + sy * 7, g[1] + cp * sy * 30 - cy * 7, g[2] - 12 + sp * 30];
@@ -735,8 +744,8 @@ import CIZIM from './g/cizim.js';
   const akis = [];
   function akisEkle(benim, e, kendi) {   // kendi: kendi bombasıyla öldü
     const el = document.createElement('div'), ad = rakipAd();
-    el.className = benim && !kendi ? 'benim' : '';
-    el.textContent = (benim ? 'Sen' : ad) + '  ▸  ' + (kendi ? (benim ? 'kendi bomban' : 'kendi bombası') : benim ? ad : 'Sen') + '  ·  ' + SIM.SILAHLAR[e.silah].ad + (e.bolge === 'kafa' ? '  ·  kafadan' : e.arka ? '  ·  arkadan' : '') + (e.del > 0 ? '  ·  siperden' : '');
+    el.className = (dortlu() ? ((e.kim ^ ben) & 1) === 0 : benim && !kendi) ? 'benim' : '';   // 2v2'de takım arkadaşının vuruşu da bizim renkte
+    el.textContent = (dortlu() ? kisiAd(e.kim) + '  ▸  ' + kisiAd(e.hedef) : (benim ? 'Sen' : ad) + '  ▸  ' + (kendi ? (benim ? 'kendi bomban' : 'kendi bombası') : benim ? ad : 'Sen')) + '  ·  ' + SIM.SILAHLAR[e.silah].ad + (e.bolge === 'kafa' ? '  ·  kafadan' : e.arka ? '  ·  arkadan' : '') + (e.del > 0 ? '  ·  siperden' : '');
     $('akis').appendChild(el); akis.push({ el, bit: zaman + 6 });
     while (akis.length > 5) akis.shift().el.remove();
   }
@@ -751,8 +760,8 @@ import CIZIM from './g/cizim.js';
       const q = D.hedefler[e.hedef]; q.vurus = zaman; CIZIM.kisiOlay(KUKLA_ID + e.hedef, 'vurul', { bolge: e.bolge });
       if (e.oldu) { S.oldurme++; q.olum = zaman; SES.olum(); CIZIM.kisiOlay(KUKLA_ID + e.hedef, 'ol'); }
     } else {
-      CIZIM.kisiOlay(RAKIP_ID, 'vurul', { bolge: e.bolge });
-      if (e.oldu) { SES.olum(); CIZIM.kisiOlay(RAKIP_ID, 'ol'); akisEkle(true, e); }
+      CIZIM.kisiOlay(kisiNo(e.hedef), 'vurul', { bolge: e.bolge });
+      if (e.oldu) { SES.olum(); CIZIM.kisiOlay(kisiNo(e.hedef), 'ol'); akisEkle(true, e); }
     }
   }
   function atisGorsel(e) {   // kendi atışım: ses, eldeki silah, kamera sarsıntısı, iz
@@ -801,9 +810,9 @@ import CIZIM from './g/cizim.js';
       SES.aci(h); kizar = Math.min(1, kizar + 0.3 + h / 110); hasarYer = [e.p[0], e.p[1]]; hasarT = zaman;
       if (e.olu[sira]) { olumT = zaman; SES.cinDur(); akisEkle(e.kim === ben, e, e.kim === ben); }
     }
-    if (e.hasar[1 - ben] > 0) {
+    if (e.hasar[ben ^ 1] > 0) {
       CIZIM.kisiOlay(RAKIP_ID, 'vurul', { bolge: 'govde' }); if (e.kim === ben) SES.vurus(false);
-      if (e.olu[1 - ben]) { SES.olum(); CIZIM.kisiOlay(RAKIP_ID, 'ol'); akisEkle(e.kim === ben, e, e.kim !== ben); }
+      if (e.olu[ben ^ 1]) { SES.olum(); CIZIM.kisiOlay(RAKIP_ID, 'ol'); akisEkle(e.kim === ben, e, e.kim !== ben); }
     }
   }
   function bombaIpucu(no) {   // ilk bombaya kadar: nasıl atıldığı yazılır
@@ -813,7 +822,7 @@ import CIZIM from './g/cizim.js';
   const hedefSonuc = { n: [0, 0, 0] }, hedefYon = [0, 0, 0];
   // Çevrim içi tahmin: mermim, rakibin şu an ekranda göründüğü yerdeki vuruş kutularına değiyor mu? (Hasara sunucu karar verir; bu yalnız anında görüntü içindir.)
   function tahminiIsabet(e) {
-    const r = ag.c && ag.c.rakip(1 - ben);
+    const r = ag.c && ag.c.rakip(ben ^ 1);
     if (!r || !r.canli || !e.bas) return null;
     const dx = e.bit[0] - e.bas[0], dy = e.bit[1] - e.bas[1], dz = e.bit[2] - e.bas[2], u = Math.hypot(dx, dy, dz);
     if (!(u > 0)) return null;
@@ -863,38 +872,42 @@ import CIZIM from './g/cizim.js';
     if (suruyor && hiz > zincir.tepe) zincir.tepe = hiz;
     return '<b>' + hiz + '</b> birim/sn' + (suruyor ? ' · ' + zincir.n + '. sekiş' : zincir.n > 1 && zaman - zincir.son < 4 ? ' · en hızlı ' + zincir.tepe : '');
   }
+  function baskasi(e) {   // 2v2: benden başkası vuruldu
+    const no = kisiNo(e.hedef); CIZIM.kisiOlay(no, 'vurul', { bolge: e.bolge }); if (e.bit) CIZIM.vurus(e.bit, null, 'beden');
+    if (e.oldu) { CIZIM.kisiOlay(no, 'ol'); akisEkle(false, e); }
+  }
   function rakipOlay(e) {
-    const q = m.o[1 - ben];
+    const q = m.o[e.kim], no = kisiNo(e.kim), bana = !dortlu() || e.hedef === ben;   // 2v2'de takım arkadaşı da ateş eder, rakip onu da vurur
     if (e.t === 'ates') {
-      const nm = rakipNamlu(q);
+      const nm = rakipNamlu(q, no);
       SES.yerde('ates', nm, { silah: e.silah, engelli: engelli(nm) });
-      CIZIM.alev(nm, false); CIZIM.kisiOlay(RAKIP_ID, 'ates');
+      CIZIM.alev(nm, false); CIZIM.kisiOlay(no, 'ates');
       if (izVar(e.silah, atisSay[1]++)) CIZIM.iz(nm, e.bit, 1);
       siperDelik(e);
-      if (e.hedef >= 0) yedim(e, q); else duvarVurus(e);
+      if (e.hedef >= 0) { if (bana) yedim(e, q); else baskasi(e); } else duvarVurus(e);
     } else if (e.t === 'bicak') {
-      SES.yerde('bicak', q.p, { tur: e.hedef >= 0 ? 1 : e.duvar ? 2 : 0 }); CIZIM.kisiOlay(RAKIP_ID, 'bicak');
-      if (e.hedef >= 0) yedim(e, q);
+      SES.yerde('bicak', q.p, { tur: e.hedef >= 0 ? 1 : e.duvar ? 2 : 0 }); CIZIM.kisiOlay(no, 'bicak');
+      if (e.hedef >= 0) { if (bana) yedim(e, q); else baskasi(e); }
     } else if (e.t === 'adim') SES.yerde('adim', q.p, { engelli: engelli([q.p[0], q.p[1], q.p[2] + 40]) });
-    else if (e.t === 'inis') { SES.yerde('inis', q.p, { hiz: e.hiz }); CIZIM.kisiOlay(RAKIP_ID, 'inis'); }
-    else if (e.t === 'zipla') { SES.yerde('zipla', q.p); CIZIM.kisiOlay(RAKIP_ID, 'zipla'); }
+    else if (e.t === 'inis') { SES.yerde('inis', q.p, { hiz: e.hiz }); CIZIM.kisiOlay(no, 'inis'); }
+    else if (e.t === 'zipla') { SES.yerde('zipla', q.p); CIZIM.kisiOlay(no, 'zipla'); }
     else if (e.t === 'doldur') SES.yerde('doldur', [q.p[0], q.p[1], q.p[2] + 50]);
     else if (e.t === 'doldu') SES.yerde('doldu', [q.p[0], q.p[1], q.p[2] + 50]);
     else if (e.t === 'silah') SES.yerde('silah', [q.p[0], q.p[1], q.p[2] + 50]);
     else if (e.t === 'pim') SES.yerde('pim', [q.p[0], q.p[1], q.p[2] + 50], { engelli: engelli([q.p[0], q.p[1], q.p[2] + 50]) });
-    else if (e.t === 'firlat') { SES.yerde('firlat', [q.p[0], q.p[1], q.p[2] + 60]); CIZIM.kisiOlay(RAKIP_ID, 'firlat'); }
+    else if (e.t === 'firlat') { SES.yerde('firlat', [q.p[0], q.p[1], q.p[2] + 60]); CIZIM.kisiOlay(no, 'firlat'); }
   }
   function macOlay(e) {
-    if (e.t === 'tur') { turBasiGorunum(); duyur('Tur ' + e.n, MAC.DUZEN[e.duzen].ad + ' · ' + m.skor[ben] + ' : ' + m.skor[1 - ben], m.sc.donSure); }
+    if (e.t === 'tur') { turBasiGorunum(); duyur('Tur ' + e.n, MAC.DUZEN[e.duzen].ad + ' · ' + m.skor[ben] + ' : ' + m.skor[ben ^ 1], m.sc.donSure); }
     else if (e.t === 'basla') { SES.basla(); duyur('Başla', '', 0.7); }
     else if (e.t === 'turBitti') {
-      SES.tur(e.kazanan === ben);
-      const baslik = e.kazanan === ben ? 'Tur senin' : e.kazanan === 1 - ben ? (mod === 'cevrim' ? 'Turu arkadaşın aldı' : 'Turu bot aldı') : 'Berabere';
-      duyur(baslik + ' · ' + e.skor[ben] + ' : ' + e.skor[1 - ben], (e.neden === 'sure' ? 'Süre doldu, canı çok olan aldı. ' : e.neden === 'berabere' ? 'Kimse puan almadı. ' : '')
-        + 'Verdiğin hasar ' + Math.round(e.verilen[ben]) + ' (' + e.isabet[ben] + ' isabet) · aldığın ' + Math.round(e.verilen[1 - ben]) + ' (' + e.isabet[1 - ben] + ' isabet)', m.sc.araSure);
+      const dort = dortlu(), biz = ben & 1; SES.tur(e.kazanan === biz);
+      const baslik = e.kazanan === biz ? (dort ? 'Tur sizin' : 'Tur senin') : e.kazanan === 1 - biz ? (dort ? 'Turu rakip takım aldı' : mod === 'cevrim' ? 'Turu arkadaşın aldı' : 'Turu bot aldı') : 'Berabere';
+      duyur(baslik + ' · ' + e.skor[ben] + ' : ' + e.skor[ben ^ 1], (e.neden === 'sure' ? 'Süre doldu, canı çok olan aldı. ' : e.neden === 'berabere' ? 'Kimse puan almadı. ' : '')
+        + 'Verdiğin hasar ' + Math.round(e.verilen[ben]) + ' (' + e.isabet[ben] + ' isabet)' + (dort ? '' : ' · aldığın ' + Math.round(e.verilen[ben ^ 1]) + ' (' + e.isabet[ben ^ 1] + ' isabet)'), m.sc.araSure);
     } else if (e.t === 'macBitti') {
       if (mod === 'cevrim' && ag.rol === 'ev') kalanYaz(null);
-      macSonuc = { kazanan: e.kazanan, skor: e.skor.slice(), ist: [Object.assign({}, m.ist[0]), Object.assign({}, m.ist[1])], ben, cevrim: mod === 'cevrim', rakipAd: rakipAd(), seviye: bot ? bot.seviye : '' };
+      macSonuc = { kazanan: e.kazanan, skor: e.skor.slice(), ist: dortlu() ? [Object.assign({}, m.ist[ben]), Object.keys(m.ist[1]).reduce((a, k) => { a[k] = m.ist[1][k] + m.ist[3][k]; return a; }, {})] : [Object.assign({}, m.ist[0]), Object.assign({}, m.ist[1])], takim: dortlu(), ben: ben & 1, cevrim: mod === 'cevrim', rakipAd: rakipAd(), seviye: bot ? bot.seviye : '' };
       SES.bitti(); menuGuncelle();
       if (document.pointerLockElement) document.exitPointerLock();   // menü sonuçla açılır
     }
@@ -977,10 +990,10 @@ import CIZIM from './g/cizim.js';
     if (k.atesBas && aci) { geri = [o.yaw, o.pitch]; o.yaw = aci[0]; o.pitch = aci[1]; }
     atesAci = null;
     if (mod === 'duello') {
-      const q = m.o[1]; onceRakip[0] = q.p[0]; onceRakip[1] = q.p[1]; onceRakip[2] = q.p[2];
-      const kb = BOT.adim(bot, m, 1, TIK, E);   // bot bir önceki tikin seslerini duyar
+      const kk = [k];
+      for (let i = 1; i < m.o.length; i++) { const q = m.o[i]; for (let j = 0; j < 3; j++) onceK[i][j] = q.p[j]; kk[i] = BOT.adim(botlar[i], m, i, TIK, E); }   // bot bir önceki tikin seslerini duyar
       E.length = 0;
-      MAC.adim(m, [k, kb], TIK, E);
+      MAC.adim(m, kk, TIK, E);
       sonSayim();
     } else {
       E.length = 0;
@@ -1009,7 +1022,18 @@ import CIZIM from './g/cizim.js';
   const cz = { goz: null, yaw: 0, pitch: 0, dikeyFov: 60, dt: 0, el: null, oyuncular: [], W: null, alfa: 1, yol: null }, elG = { no: 0, pim: 0, takim: 0, cek: 1, doldur: 0, hiz: 0, yerde: true, comel: 0, dusey: 0, durbun: 0, tepme: [0, 0], incele: 0 };
   const kisiHavuz = [];
   function kisiAl(L) { const i = L.length; if (!kisiHavuz[i]) kisiHavuz[i] = { id: 0, p: null, v: null, yaw: 0, pitch: 0, comel: 0, yerde: true, canli: true, silah: 0, doldur: 0, takim: 1, zirh: true, kask: true, pim: 0 }; L.push(kisiHavuz[i]); return kisiHavuz[i]; }
-  const rakipP = [0, 0, 0], dersP = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  const kisiP = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], dersP = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  // 2v2: takım arkadaşının başının üstünde, duvar arkasından da görünen küçük işaret
+  function dostIsareti(goz) {
+    const el = $('dost'), q = mod !== 'poligon' && dortlu() && izlenen < 0 ? m.o[ben ^ 2] : null, r = q && mod === 'cevrim' ? ag.c && ag.c.rakip(ben ^ 2) : null, c = mod === 'cevrim' ? r && r.p : kisiP[ben ^ 2]; let gor = false;
+    if (q && q.canli && c) {
+      const a = cz.yaw * DER, b = cz.pitch * DER, dx = c[0] - goz[0], dy = c[1] - goz[1], dz = c[2] + 82 - q.comelT * 18 - goz[2];
+      const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), ileri = (dx * ca + dy * sa) * cb + dz * sb, G = innerWidth, Y = innerHeight, k = Y / 2 / (ileri * Math.tan(cz.dikeyFov * DER / 2));
+      const x = G / 2 + (dx * sa - dy * ca) * k, y = Y / 2 - (dz * cb - (dx * ca + dy * sa) * sb) * k;
+      if (ileri > 8 && x > 0 && x < G && y > 0 && y < Y) { gor = true; el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,-100%)'; }
+    }
+    if (el.hidden === gor) el.hidden = !gor;
+  }
   function sahne(dt) {
     const s = SIM.SILAHLAR[o.silah], simdiGoz = SIM.goz(o, A, true), olu = o.canli === false, cevrim = mod === 'cevrim' && !!ag.c, alfa = Math.min(1, birikim / TIK);
     let goz;
@@ -1020,6 +1044,10 @@ import CIZIM from './g/cizim.js';
     sv.sars *= Math.exp(-dt * 18); sv.dus *= Math.exp(-dt * 9);
     goz[2] -= sv.dus * 1.4;   // sert iniş ve yenen mermi bakışı kısa süre aşağı çeker
     if (olu) goz[2] -= Math.min(1, (zaman - olumT) / 0.4) * 40;   // vurulunca bakış yere iner
+    // 2v2: ölünce kısa süre sonra yaşayan takım arkadaşının gözünden bakılır
+    const dost = mod !== 'poligon' && dortlu() ? (cevrim ? ag.c.rakip(ben ^ 2) : m.o[ben ^ 2]) : null, iz = olu && dost && dost.canli !== false && m.evre === 'oyna' && zaman - olumT > 1.2 ? ben ^ 2 : -1, izO = iz >= 0 ? dost : null;
+    if (iz !== izlenen) { izlenen = iz; if (iz >= 0) duyur(cevrim ? 'Arkadaşını izliyorsun' : 'Takım arkadaşını izliyorsun', 'Tur, bir takım bitince biter.', 2.2); }
+    if (izO) { const on = cevrim ? izO.p : onceK[iz], boy = SIM.goz(m.o[iz], A, true)[2] - m.o[iz].p[2]; goz = [on[0] + (izO.p[0] - on[0]) * alfa, on[1] + (izO.p[1] - on[1]) * alfa, on[2] + (izO.p[2] - on[2]) * alfa + boy]; }
     // sekmenin kamerada görünen kısmı, yumuşatılmış
     const ds = SIM.desen(s, o.sekme), yak = 1 - Math.exp(-dt * 38);
     kam[0] += (ds[0] * A.sekmeOlcek * A.goruntuPayi - kam[0]) * yak; kam[1] += (ds[1] * A.sekmeOlcek * A.goruntuPayi - kam[1]) * yak;
@@ -1033,12 +1061,13 @@ import CIZIM from './g/cizim.js';
     if (mod === 'poligon') {
       for (let i = 0; i < D.hedefler.length; i++) { const q = D.hedefler[i]; if (q.gizli) continue; const g = kisiAl(L); g.id = KUKLA_ID + i; g.p = q.p; if (q.once && Math.abs(q.p[0] - q.once[0]) + Math.abs(q.p[1] - q.once[1]) < 12) { const c = dersP[i]; c[0] = q.once[0] + (q.p[0] - q.once[0]) * alfa; c[1] = q.once[1] + (q.p[1] - q.once[1]) * alfa; c[2] = q.p[2]; g.p = c; } /* ders hedefi tikler arasında akıcı çizilir */ g.v = q.v; g.yaw = q.yaw; g.pitch = 0; g.comel = 0; g.yerde = true; g.canli = q.canli; g.silah = 5; g.doldur = 0; g.pim = 0; g.takim = 1; g.zirh = true; g.kask = true; }
     } else {
-      const q = m.o[1 - ben], r = cevrim ? ag.c.rakip(1 - ben) : q;
-      if (r) {
+      for (let i = 0; i < m.o.length; i++) {
+        if (i === ben || i === izlenen) continue;
+        const q = m.o[i], r = cevrim ? ag.c.rakip(i) : q; if (!r) continue;
         const g = kisiAl(L), sq = SIM.SILAHLAR[r.silah] || SIM.SILAHLAR[0];
-        if (cevrim) g.p = r.p; else { rakipP[0] = onceRakip[0] + (q.p[0] - onceRakip[0]) * alfa; rakipP[1] = onceRakip[1] + (q.p[1] - onceRakip[1]) * alfa; rakipP[2] = onceRakip[2] + (q.p[2] - onceRakip[2]) * alfa; g.p = rakipP; }
-        g.id = RAKIP_ID; g.v = r.v; g.yaw = r.yaw; g.pitch = r.pitch; g.comel = r.comelT; g.yerde = r.yerde; g.canli = r.canli !== false; g.silah = r.silah; g.bicak = cevrim && ag.karsi && ag.karsi.secim ? ag.karsi.secim.bicak : 0; g.pim = r.pim || 0;
-        g.doldur = r.doldur > 0 && sq.doldur > 0 ? Math.max(0.001, 1 - r.doldur / sq.doldur) : 0; g.takim = test.rakipTakim >= 0 ? test.rakipTakim : 1 - ben; g.zirh = q.zirh > 0; g.kask = !!q.kask;
+        if (cevrim) g.p = r.p; else { const c = kisiP[i], on = onceK[i]; for (let j = 0; j < 3; j++) c[j] = on[j] + (q.p[j] - on[j]) * alfa; g.p = c; }
+        g.id = kisiNo(i); g.v = r.v; g.yaw = r.yaw; g.pitch = r.pitch; g.comel = r.comelT; g.yerde = r.yerde; g.canli = r.canli !== false; g.silah = r.silah; g.bicak = cevrim && ag.karsi && ag.karsi.secim && (!dortlu() || i === (ben ^ 2)) ? ag.karsi.secim.bicak : 0; g.pim = r.pim || 0;
+        g.doldur = r.doldur > 0 && sq.doldur > 0 ? Math.max(0.001, 1 - r.doldur / sq.doldur) : 0; g.takim = test.rakipTakim >= 0 ? test.rakipTakim : i & 1; g.zirh = q.zirh > 0; g.kask = !!q.kask;
       }
     }
     // dürbün: görüş açısı dürbünün oturmasıyla birlikte daralır; oturmaya yakınken eldeki silah çizilmez
@@ -1046,6 +1075,8 @@ import CIZIM from './g/cizim.js';
     const durbunda = !!s.durbun && o.durbun > 0 && !olu, fov = durbunda ? tercih.fov + (s.durbun.fov[o.durbun - 1] - tercih.fov) * Math.min(1, o.durbunT * 1.6) : tercih.fov;
     sonFov = fov;
     cz.goz = goz; cz.yaw = o.yaw - kam[0]; cz.pitch = Math.max(-89.5, Math.min(89.5, o.pitch + kam[1] + sv.sars + sv.nisAci * 0.9)); cz.dikeyFov = 2 * Math.atan(Math.tan(fov * DER / 2) * 0.75) / DER; cz.dt = dt;
+    if (izO) { cz.yaw = izO.yaw; cz.pitch = Math.max(-89.5, Math.min(89.5, izO.pitch)); }
+    dostIsareti(goz);
     if (olu) { cz.el = null; incele.sure = 0; }
     else {
       if (inceleBas && incele.sure > 0) incele.istek = incele.t;   // kelebek bıçakta bir çevirme daha ister
@@ -1061,7 +1092,7 @@ import CIZIM from './g/cizim.js';
     if (cevrim) ag.sonGorT = ag.c.gorT;
   }
 
-  let gM = '', gY = '', gA = '', gCan = '', gZirh = '', gSkor = '', gSure = '', gKizar = -1, gNisan = null, gDurbun = null;
+  let gTakim = '', gM = '', gY = '', gA = '', gCan = '', gZirh = '', gSkor = '', gSure = '', gKizar = -1, gNisan = null, gDurbun = null;
   const BOMBA_NO = SIM.SILAHLAR.map((s, i) => i).filter(i => SIM.SILAHLAR[i].atma), BOMBA_YAZI = { isik: ['Z', 'Işık'], duman: ['X', 'Sis'], parca: ['V', 'El bombası'] };
   for (const i of BOMBA_NO) { const el = document.createElement('span'), k = document.createElement('kbd'), y = BOMBA_YAZI[atmaTuru(i)]; k.textContent = y[0]; el.append(k, y[1]); $('bombalar').appendChild(el); }
   let gBomba = '', gBeyaz = -1;
@@ -1087,11 +1118,12 @@ import CIZIM from './g/cizim.js';
     if (d) {
       const zirh = String(Math.ceil(o.zirh));
       if (zirh !== gZirh) { gZirh = zirh; $('c-zirh').textContent = zirh; }
-      const can = String(Math.ceil(o.can)), skor = m.skor[ben] + ':' + m.skor[1 - ben], kalan = Math.max(0, Math.ceil(m.sure));
+      const can = String(Math.ceil(o.can)), skor = m.skor[ben] + ':' + m.skor[ben ^ 1], kalan = Math.max(0, Math.ceil(m.sure));
       const bekliyor = mod === 'cevrim' && ag.c && !ag.c.hazir;
       const sure = bekliyor ? 'Bağlanıyor' : m.evre === 'don' ? 'Hazırlan ' + kalan : m.evre === 'oyna' ? Math.floor(kalan / 60) + ':' + String(kalan % 60).padStart(2, '0') : m.evre === 'bitti' ? 'Bitti' : 'Tur bitti';
       if (can !== gCan) { gCan = can; $('c-sayi').textContent = can; $('can').classList.toggle('az', o.can <= 25); }
-      if (skor !== gSkor) { gSkor = skor; $('s-ben').textContent = m.skor[ben]; $('s-bot').textContent = m.skor[1 - ben]; }
+      if (dortlu()) { const [bz, on] = [0, 1].map(t => m.o.filter((q, i) => (i & 1) === t).map(q => (q.canli ? '●' : '○')).join('')), y = bz + on; if (y !== gTakim) { gTakim = y; $('skor').firstElementChild.textContent = 'Biz ' + bz; $('s-rakip').textContent = on + ' Onlar'; } }   // kaç kişi ayakta
+      if (skor !== gSkor) { gSkor = skor; $('s-ben').textContent = m.skor[ben]; $('s-bot').textContent = m.skor[ben ^ 1]; }
       if (sure !== gSure) { gSure = sure; $('s-sure').textContent = sure; }
     }
     // dürbün perdesi, nişangâh, hasar göstergeleri
@@ -1102,7 +1134,7 @@ import CIZIM from './g/cizim.js';
     if (bm !== gBomba) { gBomba = bm; const L = $('bombalar').children; for (let i = 0; i < L.length; i++) L[i].className = bm[i] === 's' ? 'secili' : bm[i] === 'b' ? 'bitti' : ''; }
     const by = olu ? 0 : Math.round(BOMBA.beyazlik(mod === 'cevrim' ? Math.max(o.kor, (korSon - performance.now()) / 1000) : o.kor) * 100) / 100;   // ışık bombası: ekran beyazlar, körlük bittikçe açılır
     if (by !== gBeyaz) { gBeyaz = by; $('beyaz').style.opacity = by; }
-    kizar = olu ? Math.max(kizar, 0.75) : kizar * Math.exp(-dt * 2.4);
+    kizar = olu && izlenen < 0 ? Math.max(kizar, 0.75) : kizar * Math.exp(-dt * 2.4);
     const kz = Math.round(Math.min(1, kizar) * 50) / 50;
     if (kz !== gKizar) { gKizar = kz; $('kizar').style.opacity = kz; }
     const yon = $('hasarYon'), yonAcik = d && hasarYer !== null && zaman - hasarT < 1.1;
@@ -1213,6 +1245,8 @@ import CIZIM from './g/cizim.js';
   const ilerleme = oran => { const y = Math.round(Math.max(0, Math.min(1, oran)) * 100); $('yukleme').firstElementChild.style.width = y + '%'; $('duello').textContent = 'Yükleniyor %' + y; };
   dogur(); tercihUygula(); panelKur();
   const secimYolla = () => { if (ag.bag && ag.durum === 'acik') ag.bag.kontrol.gonder({ t: 'secim', secim: secimim() }); };
+  secenekKur('sec-kisi', [[2, '1v1'], [4, '2v2 · takımında bir bot']], () => tercih.duello.kisi, v => { tercih.duello.kisi = v; });
+  secenekKur('sec-oda', [[2, '1v1 · birbirinize karşı'], [4, '2v2 · ikiniz iki bota karşı']], () => tercih.duello.oda, v => { tercih.duello.oda = v; });
   secenekKur('sec-seviye', Object.keys(BOT.SEVIYE).map(k => [k, BOT.SEVIYE[k].ad]), () => tercih.duello.seviye, v => { tercih.duello.seviye = v; });
   secenekKur('sec-arena', Object.keys(ARENA).map(k => [k, ARENA_AD[k][0], (window.MEYDAN_KOK || '') + 'arena/' + k + '.webp', ARENA_AD[k][1]]), () => tercih.duello.arena, v => { tercih.duello.arena = v; });
   secenekKur('sec-duzen', Object.keys(MAC.DUZEN).map(k => [k, MAC.DUZEN[k].ad]), () => tercih.duello.duzen, v => { tercih.duello.duzen = v; });
@@ -1269,13 +1303,13 @@ import CIZIM from './g/cizim.js';
     durum: () => ({ p: o.p.slice(), v: o.v.slice(), yaw: o.yaw, pitch: o.pitch, yerde: o.yerde, comelik: o.comelik, silah: o.silah, sarjor: o.cephane[o.silah].sarjor, yedek: o.cephane[o.silah].yedek,
       S: Object.assign({}, mod !== 'poligon' ? m.ist[ben] : S), kare, fps, enYavas, ham, kilitli, fare0, fare2, perde: !perde.hidden, talim: talim ? { kod: talim.kod, S: talim.S, evre: talim.evre, kalan: talim.kalan, puan: TALIM.puan(talim), kart: talim.kart ? Object.assign({}, talim.kart) : null, sira: talim.sira ? talim.sira.i : -1, gorunen: talim.h.filter(q => !q.gizli).length } : null, sekme, zaman, cizici: Object.assign({}, CIZIM.bilgi),
       mod, ben, can: o.can, zirh: o.zirh, canli: o.canli, durbun: o.durbun, fov: sonFov, incele: incele.sure > 0 ? incele.t / incele.sure : 0, pim: o.pim, kor: o.kor, bomba: (w => ({ cisim: w.cisim.length, duman: w.duman.length }))(mod === 'poligon' ? PW : m.W), beyaz: +$('beyaz').style.opacity || 0, akis: akis.map(a => a.el.textContent), elde: o.elde ? o.elde.slice() : null,
-      mac: m ? { arena: m.harita.ad, evre: m.evre, tur: m.tur, skor: m.skor.slice(), sure: m.sure, duzen: m.duzen, kazanan: m.kazanan, rakip: { p: m.o[1 - ben].p.slice(), can: m.o[1 - ben].can, zirh: m.o[1 - ben].zirh, canli: m.o[1 - ben].canli, silah: m.o[1 - ben].silah, elde: m.o[1 - ben].elde ? m.o[1 - ben].elde.slice() : null } } : null,
+      mac: m ? { arena: m.harita.ad, evre: m.evre, tur: m.tur, skor: m.skor.slice(), sure: m.sure, duzen: m.duzen, kazanan: m.kazanan, canlilar: m.o.map(q => q.canli), izlenen, rakip: { p: m.o[ben ^ 1].p.slice(), can: m.o[ben ^ 1].can, zirh: m.o[ben ^ 1].zirh, canli: m.o[ben ^ 1].canli, silah: m.o[ben ^ 1].silah, elde: m.o[ben ^ 1].elde ? m.o[ben ^ 1].elde.slice() : null } } : null,
       ag: { durum: ag.durum, rol: ag.rol, kod: ag.kod, neden: ag.neden, karsi: !!ag.karsi, bekleyen: !!ag.bekleyen, hazir: !!(ag.c && ag.c.hazir), ping: ag.c ? ag.c.durum.ping : 0, gorT: ag.c ? ag.c.gorT : 0, rtt: ag.rtt },
       sonuc: macSonuc ? { kazanan: macSonuc.kazanan, skor: macSonuc.skor.slice(), ben: macSonuc.ben } : null }),
     tus: (kod, bas) => { if (bas) tusBas(kod); else tus.delete(kod); },
     fare: fareOynat, ates: (b, aciyla) => { if (b && !fare0) { atesBas = true; if (aciyla) atesAci = [o.yaw, o.pitch]; } fare0 = !!b; }, durbun: tut => { durbunBas = true; if (tut !== undefined) fare2 = !!tut; },
     isinla: (x, y, z, yaw, pitch) => { o.p[0] = x; o.p[1] = y; o.p[2] = z; o.v[0] = o.v[1] = o.v[2] = 0; o.yaw = yaw; o.pitch = pitch || 0; onceGoz = SIM.goz(o, A, true); },
-    rakipKoy: (x, y, z, yaw) => { const q = m && m.o[1 - ben]; if (!q) return false; q.p[0] = onceRakip[0] = x; q.p[1] = onceRakip[1] = y; q.p[2] = onceRakip[2] = z; q.v[0] = q.v[1] = q.v[2] = 0; q.yaw = yaw; q.pitch = 0; q.yerde = true; return true; },   // görünürlük ölçümü (arac/gorunur.js)
+    rakipKoy: (x, y, z, yaw) => { const q = m && m.o[ben ^ 1]; if (!q) return false; const on = onceK[ben ^ 1]; q.p[0] = on[0] = x; q.p[1] = on[1] = y; q.p[2] = on[2] = z; q.v[0] = q.v[1] = q.v[2] = 0; q.yaw = yaw; q.pitch = 0; q.yerde = true; return true; },   // görünürlük ölçümü (arac/gorunur.js)
     bak: (yaw, pitch) => { o.yaw = yaw; o.pitch = pitch || 0; ag.bakis[0] = o.yaw; ag.bakis[1] = o.pitch; },
     tikle: n => { for (let i = 0; i < n; i++) tik(); }, ciz: () => { sahne(0); gosterge(0, true); }, sahneCiz: dt => sahne(dt > 0 ? dt : 0), gostergeYaz: () => gosterge(0, true), panelKur, tercihUygula, kaliteOlc, oto, KADEME, grafikAd,
     duello: secim => { Object.assign(tercih.duello, secim || {}); duelloBasla(); }, poligon: poligonaGec, menuGuncelle,

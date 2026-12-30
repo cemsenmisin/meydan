@@ -137,6 +137,7 @@ export class Kelebek {
     const k = 2 * KEL.d; al *= w * DER; be *= w * DER; a.rotation.y = -al; b.position.set(KEL.px + k * Math.sin(al), 0, KEL.d - k * Math.cos(al)); b.rotation.y = -al - be;
     if (w > 0) { g.position.copy(gp).multiplyScalar(w); g.quaternion.identity().slerp(gq, w); } else { g.position.set(0, 0, 0); g.quaternion.identity(); }
   }
+  izGizle() { if (this.izler) for (const o of this.izler) o.g.visible = false; }   // bıçak elden gidince (silah değişti, dürbün, ölüm) izi de gider
   // Parçaları yerleştirir. w: hareketin payı (1 tam, 0 açık ve elde duran bıçak). Hızlı dönerken arkasında üç soluk iz kalır (hareket bulanıklığı).
   uygula(md, w) {
     const s = this.s; this.yerlestir(md.grup, md.parca.agiz, md.parca.sap, s.al, s.be, s.gp, s.gq, w);
