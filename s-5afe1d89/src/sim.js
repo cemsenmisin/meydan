@@ -41,8 +41,21 @@
     gorusHiz: 150,      // basamakta kameranın toparlanma hızı (birim/saniye, doğrusal)
     sekmeOlcek: 1,      // sekme desenlerinin genel çarpanı
     goruntuPayi: 0.45,  // sekmenin ne kadarı kamerada görünür (mermi nişangâhın gösterdiği yerin üstüne gider)
-    darbeSure: 0.5      // vurulunca gelen yavaşlamanın tamamen geçme süresi
+    darbeSure: 0.5,     // vurulunca gelen yavaşlamanın tamamen geçme süresi
+    yerKirp: 1,         // 1: yere inince silah hızını aşan hız anında kırpılır; 0: yalnız sürtünmeyle azalır (vurulunca yine kırpılır)
+    duvarKes: 0,        // 1: havada değdiği duvar boyunca yalnız o yöne basılan pay hız katar; hızda sınır yokken duvara yaslanıp fare oynatmadan hızlanmayı önler
+    otoZipla: 0         // 1: zıplama tuşu basılı tutulunca yere değer değmez yeniden zıplanır (tuşu yorumlayan girdi katmanıdır)
   };
+
+  // Zıplama kuralı (maç ayarı). klasik: yarışma kuralı; her zıplayışta hız silah hızının 1,1 katına kırpılır, art arda zıplamak yorar.
+  // serbest (bunnyhop): sınır ve yorgunluk yoktur. Havada yana basıp fareyi aynı yana çeviren her sekişte hızlanır. Havada ivmenin tavanı (havaTavan)
+  // değişmez; havaIvme yükseldiği için fare hızlı çevrilince de tavana ulaşılır. Her isabet hızı havada da kırar (silahın darbe payı kadar).
+  const ZIPLA = {
+    serbest: { ad: 'Bunnyhop', ek: { bhopSinir: 0, yorgunInis: 0, yorgunZipla: 0, havaIvme: 30, yerKirp: 0, duvarKes: 1, otoZipla: 1 } },
+    klasik: { ad: 'Klasik', ek: {} }
+  };
+  // A: hazır ayar nesnesi (yerinde değişir). Sıra: temel ayarlar, zıplama kuralı, panelden değiştirilenler.
+  function ayarKur(A, zipla, panel) { return Object.assign(A, AYAR, (ZIPLA[zipla] || ZIPLA.klasik).ek, panel); }
 
   // Silahlar. Adlar, görünüş, sesler ve sekme desenleri bu oyuna aittir. Hasar, zırh delme, atış hızı, hız ve isabet sayıları
   // türün bilinen düello dengesine (CS:GO'nun yayımlanmış silah değerlerine) göre seçildi; kaynaklar PLAN.md'de.
@@ -705,7 +718,7 @@
       // Zıplayıp yere inince hızın bir anda düşmesi ve vurulunca "duvara çarpmış gibi" yavaşlama bundandır.
       let hiz = Math.hypot(v[0], v[1]);
       const tavan = taban * yk * yk * (1 - o.darbe);
-      if (hiz > tavan) { const c = tavan / hiz; v[0] *= c; v[1] *= c; hiz = tavan; }
+      if (hiz > tavan && (A.yerKirp || o.darbe > 0)) { const c = tavan / hiz; v[0] *= c; v[1] *= c; hiz = tavan; }
       if (hiz < 1) { v[0] = v[1] = 0; }
       else {
         const z0 = p[2];
@@ -721,7 +734,15 @@
       // Havada: yavaşça yükselirken ivmenin yalnız bir payı işler; çömelikken istenen hız çömelme çarpanıyla küçülür.
       const hy = v[2] > 0 && v[2] <= yukariEsik(A) ? A.havaYukari : 1;
       v[2] -= A.yercekimi * dt * 0.5;
-      havaHizlan(o, wx, wy, wl > 0 ? taban * (k.yuru ? A.yuruCarpan : 1) * (o.comelik ? A.comelCarpan : 1) : 0, A.havaIvme * hy, dt, A);
+      const istek = wl > 0 ? taban * (k.yuru ? A.yuruCarpan : 1) * (o.comelik ? A.comelCarpan : 1) : 0, vx = v[0], vy = v[1], hi = A.havaIvme * hy;
+      havaHizlan(o, wx, wy, istek, hi, dt, A);
+      if (A.duvarKes && wx && wy && (v[0] !== vx || v[1] !== vy)) {
+        // Duvar, ona doğru olan hızı her adımda sıfırlar; itme de her adımda yeniden, duvar boyunca pay katarak hız eklerdi. Duvara doğru itme kalır (sandığın üstüne
+        // zıplarken gerekir), duvar boyunca hız ise yalnız o yöne basılan pay kadar artar. Köşede (iki duvar) yapılacak bir şey yoktur.
+        const kx = !sigar(K, p[0] + (wx > 0 ? 0.1 : -0.1), p[1], p[2], h, b), ky = !sigar(K, p[0], p[1] + (wy > 0 ? 0.1 : -0.1), p[2], h, b);
+        if (kx && !ky) { v[1] = vy; const sx = v[0]; havaHizlan(o, 0, wy > 0 ? 1 : -1, istek * Math.abs(wy), hi, dt, A); v[0] = sx; }
+        else if (ky && !kx) { v[0] = vx; const sy = v[1]; havaHizlan(o, wx > 0 ? 1 : -1, 0, istek * Math.abs(wx), hi, dt, A); v[1] = sy; }
+      }
       dusus = -v[2];
       kay(o, dt, K, h, b);
       v[2] -= A.yercekimi * dt * 0.5;
@@ -750,5 +771,5 @@
 
   function komut() { return { ileri: 0, yan: 0, zipla: false, comel: false, yuru: false, ates: false, atesBas: false, doldur: false, silah: -1, durbun: false }; }
 
-  return { TIK, EPS, AYAR, SILAHLAR, BOLGE, DERECE, oyuncu, komut, adim, hareket, silah: silahAdim, goz, desen, sapma, atisCezasi, hasarVer, tabanHiz, vurusKutulari, rastgele, supur, sigar, isin, isinKutu, gecis, silahVar, atisIlk };
+  return { TIK, EPS, AYAR, ZIPLA, ayarKur, SILAHLAR, BOLGE, DERECE, oyuncu, komut, adim, hareket, silah: silahAdim, goz, desen, sapma, atisCezasi, hasarVer, tabanHiz, vurusKutulari, rastgele, supur, sigar, isin, isinKutu, gecis, silahVar, atisIlk };
 });

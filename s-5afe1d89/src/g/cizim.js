@@ -19,7 +19,7 @@ import { Bombalar } from './bomba.js';
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 const DER = Math.PI / 180;
 const GUNES_YON = -112, ORTAM_TAVAN = 3.2, GUNES_GUCU = 8.2, ORTAM_GUCU = 1.7, MODELLER = ['fici', 'kova', 'testi', 'saksi'];
-const ISIK_ADLARI = ['harman', 'carsi', 'poligon'], kisaAd = ad => ad.toLowerCase().replace(/ç/g, 'c').replace(/ş/g, 's').replace(/ı/g, 'i');   // pişmiş ışık dosyaları: kaynak/isik/<ad>.bin (arac/isik.mjs üretir)
+const ISIK_ADLARI = ['harman', 'carsi', 'burc', 'han', 'dam', 'poligon'], kisaAd = ad => ad.toLowerCase().replace(/ç/g, 'c').replace(/ş/g, 's').replace(/ı/g, 'i');   // pişmiş ışık dosyaları: kaynak/isik/<ad>.bin (arac/isik.mjs üretir)
 
 let R, tuval, sahne, kamera, elSahne, elKamera, besteci, aoGecis, elGecis, isilti, smaa, fxaa, gunes, gunesHedef, elGunes, elOrtam, dokular, gurultu, modeller = {}, dunya = null, haritaSimdi = null;
 // dogrudan: sahne ara hedef olmadan doğrudan ekrana çizilir (kenarlar dört örnekle yumuşar; ışıltı ve ek ortam gölgesi yoktur): en hızlı ve en keskin yol.

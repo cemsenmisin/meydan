@@ -35,35 +35,62 @@
   // ---------- yürüme ağı: 16 birimlik hücreler; her hücrede oyuncu kutusunun durabildiği zemin yüksekliği ----------
   function agKur(harita) {
     if (harita.ag) return harita.ag;
-    const K = harita.kutular, S = harita.sinir, x0 = S[0], y0 = S[1], nx = Math.ceil((S[2] - S[0]) / HUCRE), ny = Math.ceil((S[3] - S[1]) / HUCRE), n = nx * ny;
-    const h = SIM.AYAR.en / 2, boy = SIM.AYAR.boy, bas = SIM.AYAR.basamak + 0.5, z = new Float32Array(n), dar = new Uint8Array(n);
-    const s = { oran: 1, p: [0, 0, 0], n: [0, 0, 0], icte: false, tam: false };
-    for (let iy = 0; iy < ny; iy++) for (let ix = 0; ix < nx; ix++) {
+    const K = harita.kutular, S = harita.sinir, x0 = S[0], y0 = S[1], nx = Math.ceil((S[2] - S[0]) / HUCRE), ny = Math.ceil((S[3] - S[1]) / HUCRE), n = nx * ny, kat = harita.katli ? 2 : 1;
+    const h = SIM.AYAR.en / 2, boy = SIM.AYAR.boy, bas = SIM.AYAR.basamak + 0.5, z = new Float32Array(n * kat).fill(NaN), dar = new Uint8Array(n * kat);
+    const s = { oran: 1, p: [0, 0, 0], n: [0, 0, 0], icte: false, tam: false }, orta = c => [x0 + (c % nx + 0.5) * HUCRE, y0 + (Math.floor(c / nx) + 0.5) * HUCRE];
+    // Katlı arena (harita.katli): köprü, kapı ve dam altı gibi yerlerde aynı sütunda iki zemin olabilir. Sütunun zeminleri alçaktan yükseğe sıralanır; i = kat * n + sütun.
+    if (kat > 1) for (let c = 0; c < n; c++) {
+      const [cx, cy] = orta(c), T = [];
+      for (const k of K) if (k.b[2] > -0.01 && k.b[2] <= harita.enYuksek && k.a[0] < cx + h + 0.1 && k.b[0] > cx - h - 0.1 && k.a[1] < cy + h + 0.1 && k.b[1] > cy - h - 0.1 && !T.includes(k.b[2])) T.push(k.b[2]);
+      T.sort((a, b) => a - b); let say = 0;
+      for (const t of T) {
+        if (!SIM.sigar(K, cx, cy, t + 1, h, boy)) continue;
+        SIM.supur(K, [cx, cy, t + 1], [cx, cy, t - 1], h, boy, s); if (s.oran >= 1) continue;
+        if (say === kat) throw Error(harita.ad + ': bir sütunda ikiden çok zemin var (' + cx + ', ' + cy + ')');
+        z[say++ * n + c] = s.p[2];
+      }
+    }
+    else for (let iy = 0; iy < ny; iy++) for (let ix = 0; ix < nx; ix++) {
       const i = iy * nx + ix, cx = x0 + (ix + 0.5) * HUCRE, cy = y0 + (iy + 0.5) * HUCRE;
-      z[i] = NaN;
       if (!SIM.sigar(K, cx, cy, TAVAN, h, boy)) continue;
       SIM.supur(K, [cx, cy, TAVAN], [cx, cy, -16], h, boy, s);
       if (s.oran >= 1 || s.p[2] > EN_YUKSEK) continue;
       z[i] = s.p[2];
     }
-    for (let iy = 0; iy < ny; iy++) for (let ix = 0; ix < nx; ix++) {   // duvar dibi ve basamak kenarı hücreler: yol buralardan uzak durmaya çalışır
-      const i = iy * nx + ix;
+    // Komşuluk: kom[i * 8 + d] = i zemininden d yönüne yürüyünce basılan zemin (-1: geçilmez). En çok bir basamak çıkılır, her yükseklikten inilir.
+    // Katlı arenada komşu sütunun, bir basamaktan yüksek olmayan en yüksek zeminine basılır; alta iniliyorsa beden bu yükseklikten o sütuna girebilmelidir.
+    const N = n * kat, kom = new Int32Array(N * 8).fill(-1);
+    const bas1 = (c, zi) => { for (let q = kat - 1; q >= 0; q--) { const j = q * n + c; if (z[j] === z[j] && z[j] - zi <= bas) { if (kat > 1 && zi - z[j] > bas) { const [cx, cy] = orta(c); if (!SIM.sigar(K, cx, cy, zi, h, boy)) return -1; } return j; } } return -1; };
+    for (let i = 0; i < N; i++) {   // dar: duvar dibi ve basamak kenarı hücreler; yol buralardan uzak durmaya çalışır
       if (z[i] !== z[i]) continue;
+      const c = i % n, ix = c % nx, iy = (c - ix) / nx, zi = z[i];
       for (let d = 0; d < 8; d++) {
         const X = ix + DX[d], Y = iy + DY[d];
-        if (X < 0 || Y < 0 || X >= nx || Y >= ny) { dar[i] = 1; break; }
-        const zj = z[Y * nx + X];
-        if (zj !== zj || Math.abs(zj - z[i]) > bas) { dar[i] = 1; break; }
+        if (X < 0 || Y < 0 || X >= nx || Y >= ny) { dar[i] = 1; continue; }
+        const j = bas1(Y * nx + X, zi); let duz = j >= 0 && Math.abs(z[j] - zi) <= bas;
+        if (!duz) dar[i] = 1;
+        if (j < 0) continue;
+        if (d >= 4) {   // çapraz adım: iki yan hücre de aynı düzlükte yürünür olmalı (köşe kesilmez)
+          const a = bas1(iy * nx + X, zi), b = bas1(Y * nx + ix, zi);
+          if (a < 0 || b < 0 || Math.abs(z[a] - zi) > bas || Math.abs(z[b] - zi) > bas) continue;
+        }
+        kom[i * 8 + d] = j;
       }
     }
-    harita.ag = { x0, y0, nx, ny, z, dar, bas, g: new Float32Array(n), ust: new Int32Array(n), damga: new Uint32Array(n), nesil: 0, H: [], HF: [] };
+    harita.ag = { x0, y0, nx, ny, n, kat, z, dar, kom, bas, g: new Float32Array(N), ust: new Int32Array(N), damga: new Uint32Array(N), nesil: 0, H: [], HF: [] };
     return harita.ag;
+  }
+  // (x, y) sütununda zo yüksekliğindeki oyuncunun bastığı ya da üstüne düşeceği zemin; yoksa -1. Tek katlı arenada sütunun kendisi.
+  function zeminNo(ag, x, y, zo) {
+    const ix = Math.floor((x - ag.x0) / HUCRE), iy = Math.floor((y - ag.y0) / HUCRE); if (ix < 0 || iy < 0 || ix >= ag.nx || iy >= ag.ny) return -1;
+    const c = iy * ag.nx + ix; for (let q = ag.kat - 1; q >= 0; q--) { const j = q * ag.n + c; if (ag.z[j] === ag.z[j] && (ag.kat < 2 || ag.z[j] - zo <= ag.bas)) return j; } return -1;
   }
   const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1];
 
   // (x, y)'nin hücresi. zo verilirse (oyuncunun gerçek yüksekliği) o yükseklikteki en yakın hücre aranır: sandığın dibinde duran
   // oyuncunun hücresi ağda "sandığın üstü" diye kayıtlı olabilir; yol oradan başlarsa sandığın üstünden geçer ve izlenemez.
   function hucreBul(ag, x, y, zo) {
+    if (ag.kat > 1) return hucreBulKatli(ag, x, y, zo);
     const { x0, y0, nx, ny, z } = ag, uyar = j => zo === undefined || Math.abs(z[j] - zo) <= ag.bas + 2;
     let ix = Math.floor((x - x0) / HUCRE), iy = Math.floor((y - y0) / HUCRE);
     ix = ix < 0 ? 0 : ix >= nx ? nx - 1 : ix; iy = iy < 0 ? 0 : iy >= ny ? ny - 1 : iy;
@@ -79,6 +106,17 @@
       }
     }
     return en < 0 && zo !== undefined ? hucreBul(ag, x, y) : en;
+  }
+
+  // Katlı arenada: oyuncunun altındaki zemin; o sütunda durulamıyorsa yakındaki sütunlardan yüksekliği en çok uyan. zo verilmezse en alt zemin.
+  function hucreBulKatli(ag, x, y, zo) {
+    const { x0, y0, nx, ny, n, kat, z } = ag, Z = zo === undefined ? 0 : zo, j0 = zeminNo(ag, x, y, Z); if (j0 >= 0 && Z - z[j0] < 90) return j0;
+    const ix = Math.max(0, Math.min(nx - 1, Math.floor((x - x0) / HUCRE))), iy = Math.max(0, Math.min(ny - 1, Math.floor((y - y0) / HUCRE))); let en = j0, enU = j0 >= 0 ? Math.abs(Z - z[j0]) : Infinity;
+    for (let Y = Math.max(0, iy - 6); Y <= Math.min(ny - 1, iy + 6); Y++) for (let X = Math.max(0, ix - 6); X <= Math.min(nx - 1, ix + 6); X++) for (let q = 0; q < kat; q++) {
+      const j = q * n + Y * nx + X; if (z[j] !== z[j]) continue;
+      const u = Math.hypot(x0 + (X + 0.5) * HUCRE - x, y0 + (Y + 0.5) * HUCRE - y) + 2 * Math.abs(z[j] - Z) + (z[j] - Z > ag.bas ? 200 : 0); if (u < enU) { enU = u; en = j; }
+    }
+    return en;
   }
 
   function yiginKoy(ag, i, f) {
@@ -97,14 +135,14 @@
   }
 
   // En kısa yol (A*). Hedefe varılamıyorsa ona en yakın varılabilen hücreye kadar olan yolu verir. Sonuç: [[x, y, z], ...]
-  // sz (isteğe bağlı): yola çıkanın gerçek yüksekliği.
-  function yolBul(ag, sx, sy, hx, hy, sz) {
-    const bas = hucreBul(ag, sx, sy, sz), bit = hucreBul(ag, hx, hy);
+  // sz (isteğe bağlı): yola çıkanın gerçek yüksekliği.  hz: hedefin yüksekliği (yalnız katlı arenada kullanılır).
+  function yolBul(ag, sx, sy, hx, hy, sz, hz) {
+    const bas = hucreBul(ag, sx, sy, sz), bit = ag.kat > 1 ? hucreBul(ag, hx, hy, hz) : hucreBul(ag, hx, hy);
     if (bas < 0 || bit < 0) return null;
-    const { nx, ny, z, dar, g, ust, damga, x0, y0 } = ag, acik = ++ag.nesil * 2, kapali = acik + 1;
+    const { nx, n, z, dar, kom, g, ust, damga, x0, y0 } = ag, acik = ++ag.nesil * 2, kapali = acik + 1;
     ag.H.length = 0; ag.HF.length = 0;
-    const bx = bit % nx, by = (bit - bx) / nx;
-    const tah = i => { const x = i % nx, y = (i - x) / nx, dx = Math.abs(x - bx), dy = Math.abs(y - by); return (dx + dy - 0.5857864376 * Math.min(dx, dy)) * HUCRE; };
+    const bc = bit % n, bx = bc % nx, by = (bc - bx) / nx;
+    const tah = i => { const c = i % n, x = c % nx, y = (c - x) / nx, dx = Math.abs(x - bx), dy = Math.abs(y - by); return (dx + dy - 0.5857864376 * Math.min(dx, dy)) * HUCRE; };
     g[bas] = 0; ust[bas] = -1; damga[bas] = acik; yiginKoy(ag, bas, tah(bas));
     let enIyi = bas, enIyiT = tah(bas);
     while (ag.H.length) {
@@ -113,29 +151,22 @@
       damga[i] = kapali;
       if (i === bit) { enIyi = i; break; }
       const ti = tah(i); if (ti < enIyiT) { enIyiT = ti; enIyi = i; }
-      const x = i % nx, y = (i - x) / nx, zi = z[i];
       for (let d = 0; d < 8; d++) {
-        const X = x + DX[d], Y = y + DY[d];
-        if (X < 0 || Y < 0 || X >= nx || Y >= ny) continue;
-        const j = Y * nx + X, zj = z[j];
-        if (zj !== zj || zj - zi > ag.bas || damga[j] === kapali) continue;
-        if (d >= 4) {   // çapraz adım: iki yan hücre de aynı düzlükte yürünür olmalı (köşe kesilmez)
-          const za = z[y * nx + X], zc = z[Y * nx + x];
-          if (za !== za || zc !== zc || Math.abs(za - zi) > ag.bas || Math.abs(zc - zi) > ag.bas) continue;
-        }
+        const j = kom[i * 8 + d]; if (j < 0 || damga[j] === kapali) continue;
         const yeni = g[i] + (d >= 4 ? 22.627417 : 16) * (dar[j] ? 1.8 : 1);
         if (damga[j] !== acik || yeni < g[j]) { g[j] = yeni; ust[j] = i; damga[j] = acik; yiginKoy(ag, j, yeni + tah(j)); }
       }
     }
     const yol = [];
-    for (let i = enIyi; i >= 0; i = ust[i]) yol.push([x0 + (i % nx + 0.5) * HUCRE, y0 + (Math.floor(i / nx) + 0.5) * HUCRE, z[i]]);
+    for (let i = enIyi; i >= 0; i = ust[i]) { const c = i % n; yol.push([x0 + (c % nx + 0.5) * HUCRE, y0 + (Math.floor(c / nx) + 0.5) * HUCRE, z[i]]); }
     yol.reverse();
     return yol;
   }
 
   // Oyuncu kutusu p'den (hx, hy)'ye dümdüz yürüyebilir mi? Basamak çıkar, alçağa iner; duvara takılırsa hayır.
+  // hz verilirse yolun sonunda o yükseklikte olunmalıdır (köprünün altı ile üstü karışmasın). dus: bir adımda en çok bu kadar inilir.
   const sY = { oran: 1, p: [0, 0, 0], n: [0, 0, 0], icte: false, tam: false }, tA = [0, 0, 0], tB = [0, 0, 0];
-  function duzYol(K, p, hx, hy) {
+  function duzYol(K, p, hx, hy, hz, dus) {
     const h = SIM.AYAR.en / 2, boy = SIM.AYAR.boy, bas = SIM.AYAR.basamak;
     let x = p[0], y = p[1], z = p[2];
     const dx = hx - x, dy = hy - y, u = Math.hypot(dx, dy);
@@ -153,10 +184,10 @@
       }
       x += ax; y += ay;
       tA[0] = x; tA[1] = y; tA[2] = z; tB[0] = x; tB[1] = y; tB[2] = z - 400; SIM.supur(K, tA, tB, h, boy, sY);
-      if (sY.oran >= 1) return false;
+      if (sY.oran >= 1 || (dus !== undefined && z - sY.p[2] > dus + bas)) return false;
       z = sY.p[2];
     }
-    return true;
+    return hz === undefined || Math.abs(z - hz) < 24;
   }
 
   // Görüş hattı: g noktasından (x, y, z) görünüyor mu?
@@ -169,6 +200,10 @@
     return vurG.t >= u - 0.05;
   }
 
+  // Çömelince göz alçalır: önündeki alçak siper hedefi kapatacaksa bot çömelmez (Burç'un mazgallarında rakibi gözden kaçırırdı)
+  const comelG = [0, 0, 0];
+  function comelGorur(K, o, q, A) { comelG[0] = o.p[0]; comelG[1] = o.p[1]; comelG[2] = o.p[2] + A.comelGoz; return gorunur(K, comelG, q.p[0], q.p[1], q.p[2] + 40); }
+
   // ---------- bot ----------
   function yeni(seviye, tohum) {
     const ozel = seviye && typeof seviye === 'object', ad = ozel ? 'ozel' : SEVIYE[seviye] ? seviye : 'orta';   // seviye: ad ya da (denemeler için) hazır ayar nesnesi
@@ -180,7 +215,7 @@
       hata: [0, 0], savruk: 0, kalan: 0, seriAtis: 0, araSure: 0, sonAtisNo: 0, sonrakiTik: 0, bosKarar: 0, comelKarar: false, durbunBekle: 0,
       yanYon: 1, yanSure: 0, kacSure: 0, bakilan: [], taraf: 1, taraFaz: 0, yuruyor: false,
       haberler: [], haberSon: 0, temasT: 0, sonFark: -99,
-      hal: 'ara', tutSure: 0, gezi: null, bak: null, bakY: 0, bakP: 0, tahmin: [0, 0], farkOnce: false, kovalaT: 0,
+      hal: 'ara', tutSure: 0, gezi: null, bak: null, bakY: 0, bakP: 0, tahmin: [0, 0, 0], farkOnce: false, kovalaT: 0,
       yol: null, yolI: 0, yolHedef: [0, 0], yolSure: 0, cekSure: 0, takilP: [0, 0], takilT: 0, kacin: 0, kacinYon: 1, etkisiz: 0, ilerle: 0, inatSure: 0,
       bomba: [], bm: null, bmSonra: 0, sakinBas: 0, sakinSon: 0, sakinDus: null, sakinYan: 0, durak: [0, 0, 0, -99]
     };
@@ -202,7 +237,7 @@
     b.tur = m.tur; b.gor = 0; b.gorulen = 0; b.sonGorus = -99; b.sonYer = null; b.sonBilgi = -99; b.can = o.can; b.izlenim = null; b.haberler.length = 0; b.haberSon = 0; b.temasT = 0; b.sonFark = -99;
     b.hata[0] = b.hata[1] = 0; b.savruk = 0; b.kalan = 0; b.araSure = 0; b.sonrakiTik = 0; b.bosKarar = 0; b.kacSure = 0; b.yanSure = 0; b.durbunBekle = 0;
     b.yol = null; b.yolSure = 0; b.takilT = 0; b.takilP[0] = o.p[0]; b.takilP[1] = o.p[1]; b.kacin = 0; b.etkisiz = 0; b.ilerle = 0; b.inatSure = 0;
-    b.bak = [q.p[0], q.p[1], q.p[2]]; b.tahmin[0] = q.p[0]; b.tahmin[1] = q.p[1];   // rakibin doğduğu yer: nereden geleceğine dair ilk tahmin
+    b.bak = [q.p[0], q.p[1], q.p[2]]; b.tahmin[0] = q.p[0]; b.tahmin[1] = q.p[1]; b.tahmin[2] = q.p[2];   // rakibin doğduğu yer: nereden geleceğine dair ilk tahmin
     b.bakY = o.yaw; b.bakP = 0; b.farkOnce = false; b.kovalaT = 0;
     b.taraf = o.p[0] < 0 ? -1 : 1; b.bakilan.length = N.length; b.bakilan.fill(0);   // taraf: bu turda kendi yarısı
     for (let i = 0; i < IZ_N; i++) { b.iz[i * 6] = q.p[0]; b.iz[i * 6 + 1] = q.p[1]; b.iz[i * 6 + 2] = q.p[2]; b.iz[i * 6 + 3] = 0; b.iz[i * 6 + 4] = 0; b.iz[i * 6 + 5] = 0; }
@@ -220,8 +255,8 @@
     if (!N.length) return [0, 0];
     let kalan = 0;
     for (let i = 0; i < N.length; i++) {
-      const u = Math.hypot(N[i][0] - o.p[0], N[i][1] - o.p[1]);
-      if (u < 150 || (u < 380 && gorunur(K, g, N[i][0], N[i][1], 40))) b.bakilan[i] = 1;
+      const u = Math.hypot(N[i][0] - o.p[0], N[i][1] - o.p[1]), nz = N[i][2] || 0;
+      if ((u < 150 && Math.abs(nz - o.p[2]) < 60) || (u < 380 && gorunur(K, g, N[i][0], N[i][1], nz + 40))) b.bakilan[i] = 1;
       if (!b.bakilan[i]) kalan++;
     }
     if (!kalan) { for (let i = 0; i < N.length; i++) b.bakilan[i] = Math.hypot(N[i][0] - o.p[0], N[i][1] - o.p[1]) < 320 ? 1 : 0; }   // hepsine bakıldı: baştan
@@ -236,19 +271,19 @@
   }
 
   // Hedefe giden yolu izler; gidilecek yönü (birim vektör) d'ye yazar. Varınca false döner.
-  function yolIzle(b, o, ag, K, hx, hy, dt, d) {
-    const u = Math.hypot(hx - o.p[0], hy - o.p[1]);
-    if (u < 26) return false;
+  function yolIzle(b, o, ag, K, hx, hy, dt, d, hz) {
+    const u = Math.hypot(hx - o.p[0], hy - o.p[1]), katli = ag.kat > 1;
+    if (u < 26 && !(katli && Math.abs(hz - o.p[2]) > 60)) return false;
     b.yolSure -= dt; b.cekSure -= dt;
     if (!b.yol || b.yolSure <= 0 || Math.hypot(hx - b.yolHedef[0], hy - b.yolHedef[1]) > 48) {
-      b.yol = yolBul(ag, o.p[0], o.p[1], hx, hy, o.p[2]); b.yolI = 0; b.yolHedef[0] = hx; b.yolHedef[1] = hy; b.yolSure = 1.2 + rnd(b) * 0.4; b.cekSure = 0;
+      b.yol = yolBul(ag, o.p[0], o.p[1], hx, hy, o.p[2], hz); b.yolI = 0; b.yolHedef[0] = hx; b.yolHedef[1] = hy; b.yolSure = 1.2 + rnd(b) * 0.4; b.cekSure = 0;
       if (!b.yol || !b.yol.length) { b.yol = null; return false; }
     }
     const Y = b.yol;
     while (b.yolI < Y.length - 1 && Math.hypot(Y[b.yolI][0] - o.p[0], Y[b.yolI][1] - o.p[1]) < 20) b.yolI++;
     if (b.cekSure <= 0 && o.yerde) {   // ipi ger: dümdüz yürünebilen en uzak yol noktasına yönel
       b.cekSure = 0.15;
-      for (let j = Math.min(Y.length - 1, b.yolI + 18); j > b.yolI; j -= 3) if (duzYol(K, o.p, Y[j][0], Y[j][1])) { b.yolI = j; break; }
+      for (let j = Math.min(Y.length - 1, b.yolI + 18); j > b.yolI; j -= 3) if (duzYol(K, o.p, Y[j][0], Y[j][1], katli ? Y[j][2] : undefined)) { b.yolI = j; break; }
     }
     const n = Y[b.yolI], dx = n[0] - o.p[0], dy = n[1] - o.p[1], l = Math.hypot(dx, dy);
     if (b.yolI >= Y.length - 1 && l < 14) return false;   // yolun sonu (hedefe varılamıyorsa en yakın nokta)
@@ -258,7 +293,7 @@
 
   // Beklerken bakılacak yer: rakibin tahmin edilen yerine giden yolun ilk görünen kesimi (duvara değil, gelinecek yola bakar).
   function izleNoktasi(b, o, ag) {
-    const y = yolBul(ag, o.p[0], o.p[1], b.tahmin[0], b.tahmin[1], o.p[2]);
+    const y = yolBul(ag, o.p[0], o.p[1], b.tahmin[0], b.tahmin[1], o.p[2], b.tahmin[2]);
     if (y && y.length > 6) { const n = y[Math.min(y.length - 1, 16)]; b.bak = [n[0], n[1], n[2]]; }
   }
 
@@ -274,7 +309,7 @@
   }
   // Rakip bilinen yerinden en kısa yolla gelse: gizli = kaç birim yürüyünce görünür olur (0: bilinen yeri zaten görünüyor), yer(d) = d birim yürümüşken bulunacağı yer
   function gelis(B, o, ag, K, g) {
-    const Y = yolBul(ag, o.p[0], o.p[1], B[0], B[1], o.p[2]); if (!Y || !Y.length) return null;
+    const Y = yolBul(ag, o.p[0], o.p[1], B[0], B[1], o.p[2], B[2]); if (!Y || !Y.length) return null;
     const yer = d => { let x = B[0], y = B[1], z = B[2]; for (let i = Y.length - 1; i >= 0; i--) { const n = Y[i], l = Math.hypot(n[0] - x, n[1] - y); if (l >= d && l > 0) return [x + (n[0] - x) * d / l, y + (n[1] - y) * d / l, n[2]]; d -= l; x = n[0]; y = n[1]; z = n[2]; } return [x, y, z]; };
     let gizli = 0; if (!gorunur(K, g, B[0], B[1], B[2] + 60)) { let x = B[0], y = B[1]; for (let i = Y.length - 1; i >= 0; i -= 3) { const n = Y[i]; gizli += Math.hypot(n[0] - x, n[1] - y); x = n[0]; y = n[1]; if (gorunur(K, g, x, y, n[2] + 60)) break; } }
     return { gizli, yer };
@@ -283,11 +318,11 @@
   // sandığın içine düşerse en yakın yürünebilir yerden başlanır.
   const YON12 = []; for (let i = 0; i < 12; i++) YON12.push([Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)]);
   function acilma(B, ag, K, g, son) {
-    const i0 = hucreBul(ag, B[0], B[1]); if (i0 < 0) return 0;
-    const bx = ag.x0 + (i0 % ag.nx + 0.5) * HUCRE, by = ag.y0 + (Math.floor(i0 / ag.nx) + 0.5) * HUCRE; if (gorunur(K, g, bx, by, ag.z[i0] + 60)) return 0;
+    const i0 = ag.kat > 1 ? hucreBul(ag, B[0], B[1], B[2]) : hucreBul(ag, B[0], B[1]); if (i0 < 0) return 0;
+    const c0 = i0 % ag.n, bz = ag.z[i0], bx = ag.x0 + (c0 % ag.nx + 0.5) * HUCRE, by = ag.y0 + (Math.floor(c0 / ag.nx) + 0.5) * HUCRE; if (gorunur(K, g, bx, by, ag.z[i0] + 60)) return 0;
     let en = son;
     for (const [cx, cy] of YON12) for (let u = 32; u < en; u += 32) {
-      const x = bx + cx * u, y = by + cy * u, ix = Math.floor((x - ag.x0) / HUCRE), iy = Math.floor((y - ag.y0) / HUCRE), z = ix < 0 || iy < 0 || ix >= ag.nx || iy >= ag.ny ? NaN : ag.z[iy * ag.nx + ix];
+      const x = bx + cx * u, y = by + cy * u, j = zeminNo(ag, x, y, bz), z = j < 0 ? NaN : ag.z[j];
       if (z !== z) break; if (gorunur(K, g, x, y, z + 60)) { en = u; break; }
     }
     return en;
@@ -404,7 +439,7 @@
       if (!fark && oyna && q.canli) { b.sonYer = b.izlenim; b.sonBilgi = b.zaman; if (b.hal !== 'ara') b.hal = 'ara'; }
       b.izlenim = null;
     }
-    if (fark) { if (!b.sonYer) b.sonYer = [0, 0, 0]; b.sonYer[0] = q.p[0]; b.sonYer[1] = q.p[1]; b.sonYer[2] = q.p[2]; b.sonBilgi = b.zaman; b.sonFark = b.zaman; b.tahmin[0] = q.p[0]; b.tahmin[1] = q.p[1]; yerNot(b, q.p[0], q.p[1], b.uzak); }
+    if (fark) { if (!b.sonYer) b.sonYer = [0, 0, 0]; b.sonYer[0] = q.p[0]; b.sonYer[1] = q.p[1]; b.sonYer[2] = q.p[2]; b.sonBilgi = b.zaman; b.sonFark = b.zaman; b.tahmin[0] = q.p[0]; b.tahmin[1] = q.p[1]; b.tahmin[2] = q.p[2]; yerNot(b, q.p[0], q.p[1], b.uzak); }
     else if (b.farkOnce) b.kovalaT = b.zaman + 0.25 + rnd(b) * 3 * sv.sabir;   // rakip gözden kayboldu: hemen koşmaz, kaybolduğu köşeye nişanlı bir süre bekler
     b.farkOnce = fark;
 
@@ -583,22 +618,22 @@
     else if (atiyor && bm.asama === 1 && !fark) { const v = Math.hypot(o.v[0], o.v[1]); if (v > 22) { wx = -o.v[0] / v; wy = -o.v[1] / v; } }   // atarken durur (koşarken atış başka yere düşer)
     else if (atiyor && bm.asama === 2) { /* pim çekili: yerinde */ }
     else if (fark) {
-      const ex = q.p[0] - o.p[0], ey = q.p[1] - o.p[1], eu = Math.hypot(ex, ey) || 1, sx = ey / eu, sy = -ex / eu;   // (sx, sy): rakibe göre sağ
+      const ex = q.p[0] - o.p[0], ey = q.p[1] - o.p[1], eu = Math.hypot(ex, ey) || 1, sx = ey / eu, sy = -ex / eu, kenar = ag.kat > 1 ? 24 : undefined;   // (sx, sy): rakibe göre sağ. kenar: yana kaçarken surdan ya da damdan aşağı düşmez
       if (s.yakin || b.ilerle > 0) {   // bıçakla ya da etkisiz çatışmadan sonra: yol açıksa dosdoğru üstüne; arada engel varsa çevresinden dolaşır
-        if (duzYol(K, o.p, q.p[0], q.p[1]) || !yolIzle(b, o, ag, K, q.p[0], q.p[1], dt, yonV)) { wx = ex / eu; wy = ey / eu; }
+        if (duzYol(K, o.p, q.p[0], q.p[1], ag.kat > 1 ? q.p[2] : undefined) || !yolIzle(b, o, ag, K, q.p[0], q.p[1], dt, yonV, q.p[2])) { wx = ex / eu; wy = ey / eu; }
         else { wx = yonV[0]; wy = yonV[1]; }
       }
       else if (kosarak || (o.doldur > 0 && sv.kacamak > 0.25)) {   // koşarak ateş ya da açıkta şarjör değiştirme: sağa sola kaç
         if (b.yanSure <= 0) { b.yanYon = rnd(b) < 0.5 ? -1 : 1; b.yanSure = 0.3 + rnd(b) * 0.4; }
         b.yanSure -= dt;
-        if (!duzYol(K, o.p, o.p[0] + sx * b.yanYon * 40, o.p[1] + sy * b.yanYon * 40)) b.yanYon = -b.yanYon;
+        if (!duzYol(K, o.p, o.p[0] + sx * b.yanYon * 40, o.p[1] + sy * b.yanYon * 40, undefined, kenar)) b.yanYon = -b.yanYon;
         wx = sx * b.yanYon; wy = sy * b.yanYon;
       } else if (b.kacSure > 0) {   // seriler arasında yana kaç
         b.kacSure -= dt;
-        if ((b.sayac & 15) === 0 && !duzYol(K, o.p, o.p[0] + sx * b.yanYon * 48, o.p[1] + sy * b.yanYon * 48)) b.yanYon = -b.yanYon;
+        if ((b.sayac & 15) === 0 && !duzYol(K, o.p, o.p[0] + sx * b.yanYon * 48, o.p[1] + sy * b.yanYon * 48, undefined, kenar)) b.yanYon = -b.yanYon;
         wx = sx * b.yanYon; wy = sy * b.yanYon;
       } else if (sv.karsiDur && hiz > 22) { wx = -o.v[0] / hiz; wy = -o.v[1] / hiz; }   // ters tuşla dur
-      k.comel = b.comelKarar && s.oto && !s.yakin && b.kalan > 0 && b.seriAtis >= 2 && !kosarak;   // seri atarken çömelir (yakında da); koşarak ateş ederken çömelmez
+      k.comel = b.comelKarar && s.oto && !s.yakin && b.kalan > 0 && b.seriAtis >= 2 && !kosarak && comelGorur(K, o, q, A);   // seri atarken çömelir (yakında da); koşarak ateş ederken çömelmez
     } else {
       let hedef = null;
       if (b.sonYer && b.zaman - b.sonBilgi < 9) { hedef = b.sonYer; if (b.hal !== 'ara') b.hal = 'ara'; }
@@ -609,7 +644,7 @@
       }
       if (b.hal === 'tut') { b.tutSure -= dt; if (b.tutSure <= 0) { b.hal = 'ara'; b.gezi = null; } }
       else if (b.zaman < b.kovalaT) { /* kaybolduğu köşeyi tutuyor ya da attığı bombanın patlamasını bekliyor */ }
-      else if (yolIzle(b, o, ag, K, hedef[0], hedef[1], dt, yonV)) {
+      else if (yolIzle(b, o, ag, K, hedef[0], hedef[1], dt, yonV, hedef[2] || 0)) {
         wx = yonV[0]; wy = yonV[1];
         k.yuru = hedef === b.sonYer && sv.sessiz > 0 && Math.hypot(hedef[0] - o.p[0], hedef[1] - o.p[1]) < 520 && ((b.tur * 7 + ben) % 10) / 10 < sv.sessiz;
       } else if (hedef === b.sonYer) { if (b.zaman - b.sonBilgi > 0.7) { b.sonYer = null; b.yol = null; } }   // bilinen yere varıldı: haber tazeyse kısa bir an oraya (tepesine de) bakar; rakip yoksa aramaya döner

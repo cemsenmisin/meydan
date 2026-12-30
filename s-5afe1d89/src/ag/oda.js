@@ -87,7 +87,8 @@
 
     // Bıçakta ve bombada sağ tık basılı tutulan bir tuştur (dürbünde tek basış): komut gelmeyince bırakılmış sayılmaz, yoksa bomba erken atılırdı.
     const tutmali = p => { const s = SIM.SILAHLAR[m.o[p.i].silah]; return !!(s.yakin || s.atma); };
-    const kenarsiz = (k, tut) => { k.atesBas = k.zipla = k.doldur = false; if (!tut) k.durbun = false; k.silah = -1; k.aci = null; return k; };
+    // Bunnyhop kuralında zıplama da basılı tutulan bir tuştur: gecikmiş komutun yerine sayılan komut onu bırakmaz, yoksa sekiş bir tik gecikir ve konuğun ekranı düzeltilirdi.
+    const kenarsiz = (k, tut) => { k.atesBas = k.doldur = false; if (!(S.A && S.A.otoZipla > 0)) k.zipla = false; if (!tut) k.durbun = false; k.silah = -1; k.aci = null; return k; };
 
     // k komutunun görüntü anı bu tikten en çok kaç tik geride olabilir (ölçülen gecikmeye göre)
     const enGeri = (p, k) => p.ping / TIK_MS + S.anlikAdim + 2.2 * p.jit + (oda.tik - k.varis) + S.geriPay;
@@ -100,7 +101,7 @@
         kenarsiz(k, tut);
         if (!p.basladi) return;
         p.ac++; p.ustUste++;
-        if (p.ustUste > S.acMaks) { k.ileri = k.yan = 0; if (!m.o[p.i].pim) k.ates = k.durbun = false; }   // bağlantı kesikken pimi çekili bomba elde kalır
+        if (p.ustUste > S.acMaks) { k.ileri = k.yan = 0; k.zipla = false; if (!m.o[p.i].pim) k.ates = k.durbun = false; }   // bağlantı kesikken pimi çekili bomba elde kalır
         else if (k.gorT >= 0) { k.gorT++; k.varis++; }   // görüntü zamanı da akar
         p.gor = gorSinirla(p, k);
         return;

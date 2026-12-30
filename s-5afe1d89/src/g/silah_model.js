@@ -157,6 +157,9 @@ const KAPLAMA = {
   celikAcik: [0x8c8e90, 0.34, 0.95, 0xc2c3c4, 0.25, 1],         // çıplak çelik (sürgü, mekanizma)
   krom: [0x97989a, 0.36, 0.92, 0xc8c9ca, 0.28, 1],              // saten paslanmaz
   bicak: [0xa9abad, 0.27, 1, 0xe4e5e6, 0.16, 1],                // bıçak namlusu; aşınmış = bilenmiş ağız
+  kelSap: [0x7b7f86, 0.42, 1, 0xc9cbcd, 0.34, 1],                // kelebek bıçak: fırçalı titanyum saplar
+  kelAgiz: [0xc3c6c9, 0.33, 1, 0xeef0f1, 0.26, 1],                // kelebek bıçak: açık renk çelik namlu
+  kelPim: [0xb8893c, 0.36, 1, 0xe0bd78, 0.3, 1],                // kelebek bıçak: pirinç pimler
   siyah: [0x1c1d1f, 0.58, 0.5, 0x66676a, 0.42, 0.85],           // mat siyah kaplama (dürbün, susturucu, ray)
   koyu: [0x030303, 1, 0, 0x030303, 1, 0],                       // delik, yarık
   polimer: [0x1b1b1d, 0.72, 0, 0x2b2b2e, 0.56, 0],
@@ -180,6 +183,11 @@ function ayrintiDokusu() {   // ince taneli normal dokusu (döşenir): fosfat / 
   const w = 128, r = rasgele(11), h = new Float32Array(w * w), d = new Uint8Array(w * w * 4), al = (x, y) => h[((y + w) % w) * w + (x + w) % w];
   for (let i = 0; i < w * w; i++) h[i] = r();
   for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, dx = al(x + 1, y) - al(x - 1, y), dy = al(x, y + 1) - al(x, y - 1), l = Math.hypot(dx, dy, 1.6); d[i] = 127.5 - dx / l * 127.5; d[i + 1] = 127.5 - dy / l * 127.5; d[i + 2] = 1.6 / l * 255; d[i + 3] = 255; }
+  return veriDokusu(d, w);
+}
+function fircaDokusu() {   // fırçalanmış metal: parça boyunca uzanan ince çizgiler (kelebek bıçak yakından incelenir, pütür orada kaba durur)
+  const w = 128, r = rasgele(23), s = new Float32Array(w), d = new Uint8Array(w * w * 4); for (let i = 0; i < w; i++) s[i] = r();
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, k = 0.75 + 0.25 * Math.sin((x / w + s[(y * 7) % w]) * 6.283), dy = (s[(y + 1) % w] - s[(y + w - 1) % w]) * k, l = Math.hypot(dy, 1.6); d[i] = 127.5; d[i + 1] = 127.5 - dy / l * 127.5; d[i + 2] = 1.6 / l * 255; d[i + 3] = 255; }
   return veriDokusu(d, w);
 }
 function lekeDokusu() {   // geniş yumuşak lekeler: dolaylı ışığı hafifçe değiştirir (yüzey tek düze boya gibi durmasın)
@@ -217,6 +225,7 @@ function ortamDokusu() {   // nötr gri ortam: yansımalar açık gökyüzünün
 export function malzemeYap() {
   const M = {}, ortam = ortamDokusu(), ayrinti = ayrintiDokusu(), [renk, orm] = paletYap();
   M.govde = new THREE.MeshStandardMaterial({ map: renk, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, normalMap: ayrinti, normalScale: new THREE.Vector2(0.3, 0.3), aoMap: lekeDokusu(), aoMapIntensity: 1, envMap: ortam, envMapIntensity: 1 });
+  M.parlak = M.govde.clone(); M.parlak.normalMap = fircaDokusu(); M.parlak.normalScale.set(0.14, 0.14); M.parlak.aoMapIntensity = 0.5;   // kelebek bıçak
   M.ahsap = new THREE.MeshPhysicalMaterial({ map: ahsapDokusu(), roughness: 0.58, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.3, normalMap: ayrinti, normalScale: new THREE.Vector2(0.12, 0.12), envMap: ortam, envMapIntensity: 0.9 });
   M.cam = new THREE.MeshStandardMaterial({ color: 0x4b2f86, metalness: 1, roughness: 0.07, envMap: ortam, envMapIntensity: 1.5 });      // kaplamalı mercek: mor-mavi yansıma
   M.pirinc = new THREE.MeshStandardMaterial({ color: 0xb08d3c, metalness: 0.9, roughness: 0.36, envMap: ortam, envMapIntensity: 1 });   // boş kovan (silah.js kullanır)
@@ -462,6 +471,35 @@ function bicak() {   // bıçak: x ileri (uç), kesici kenar aşağıda
   return { ad: 'bicak', tur: 'bicak', kisim: { govde: g }, eksen: {}, namlu: [9.5, 0, 0.2], kovan: null, sag: { p: [0, -0.28, 0], tur: 'yumruk' }, sol: null, durus: { p: [19.5, -8.6, -10.0], yaw: 14, pitch: 55, roll: -12 } };
 }
 
+// Kelebek bıçak: iki sap, namlunun köküne iki ayrı pimle bağlıdır; ikisi de 180 derece döner (hareketler g/kelebek.js içinde).
+// govde = üst sap (başparmak tarafı; elde duran parça), agiz = namlu (üst sapın piminde döner), sap = alt sap (namlunun öbür piminde döner; parmakların bıraktığı parça).
+// Açıkken sapların açık yanı dışa bakar; kapanınca iki sapın arası namluyu örter. Özgün çizim: bilinen bir markanın ya da oyunun modeli değildir.
+export const KEL = { px: 2.5, d: 0.31, boy: 6.3, uc: 5.75 };
+function kelebek() {
+  const { px, d, boy, uc } = KEL, e = px - boy, ust = [], alt = [], nm = [];
+  for (const [g, s] of [[ust, 1], [alt, -1]]) {
+    const z = w => s * (d + w), dis = [[px + 0.29, z(-0.28), 0.24], [px + 0.29, z(0.28), 0.24], [px - 0.8, z(0.27), 0.5], [px - 1.55, z(0.34), 0.7], [px - 3.3, z(0.285), 1.2], [px - 4.9, z(0.36), 0.7], [e + 0.1, z(0.37), 0.2], [e, z(0.12), 0.12], [e + 0.06, z(-0.28), 0.12]];
+    const delik = []; for (let i = 0; i < 5; i++) { const x = px - 1.2 - i * 0.93, b = 0.3 - i * 0.012; delik.push([[x - b - 0.07, z(-0.13), 0.1], [x + b - 0.07, z(-0.13), 0.1], [x + b + 0.07, z(0.14), 0.1], [x - b + 0.07, z(0.14), 0.1]]); }
+    for (const y of [-0.16, 0.16]) g.push(['kelSap', profil(dis, 0.15, 0.04, y, { delik })]);                                                     // iki yan levha (araları namlu için boş)
+    g.push(['fosfat', kutu(e + 0.05, e + 0.4, -0.09, 0.09, Math.min(z(-0.2), z(0.24)), Math.max(z(-0.2), z(0.24)))]);                             // uç takozu
+    g.push(['fosfat', kutu(e + 0.3, px - 0.75, -0.088, 0.088, Math.min(z(-0.275), z(-0.205)), Math.max(z(-0.275), z(-0.205)))]);                  // sırt şeridi (açıkken iki sapın arasında)
+    for (const x of [e + 0.24, px - 5.35]) { pim(g, x, z(0.02), 0.236, 0.09); pim(g, x, z(0.02), -0.236, 0.09); }
+    g.push(['kelPim', boruY(-0.262, 0.262, 0.175, px, z(0), 18)]); pim(g, px, z(0), 0.262, 0.12, 'kelPim'); pim(g, px, z(0), -0.262, 0.12, 'kelPim');   // dönme pimi
+  }
+  alt.push(['celikAcik', kutu(e - 0.36, e + 0.3, -0.07, 0.07, -d - 0.1, -d + 0.08, 0.02)], ['celikAcik', kutu(e - 0.5, e - 0.34, -0.19, 0.19, -d - 0.13, -d + 0.11, 0.03)]);   // kilit mandalı
+  const E = [[px + 0.95, -0.49], [px + 4.0, -0.49], [px + 5.05, -0.23], [px + uc, 0.14]];
+  const cizgi = (P, x) => { for (let i = 1; i < P.length; i++) if (x <= P[i][0] || i === P.length - 1) { const a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / ((b[0] - a[0]) || 1); } };
+  const incelt = (q, agz) => { const P = q.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i); let k = x > px + 3.9 ? Math.max(0.05, (px + uc - x) / (uc - 3.9)) : 1; if (agz && Math.abs(P.getZ(i) - cizgi(E, x)) < 0.012) k = Math.min(k, 0.04); P.setY(i, P.getY(i) * k); } return q; };
+  nm.push(['kelAgiz', incelt(profil([[px - 0.62, -0.42, 0.18], [px + 0.72, -0.46, 0.05], [px + 0.86, -0.3, 0.06], [px + 0.95, -0.1], [px + 4.3, -0.1], [px + uc, 0.14], [px + 4.45, 0.34], [px + 3.2, 0.46], [px - 0.62, 0.45, 0.18]], 0.15, 0.02), false)]);
+  const agz = incelt(profil([[px + 0.95, -0.1], [px + 4.3, -0.1], [px + uc, 0.14], [px + 5.05, -0.23], [px + 4.0, -0.49], [px + 0.95, -0.49]], 0.15, 0), true);
+  agz.setAttribute('kenar', new THREE.BufferAttribute(new Float32Array(agz.attributes.position.count).fill(1), 1)); nm.push(['kelAgiz', agz]);
+  nm.push(['fosfat', profil([[px + 1.15, 0.12, 0.08], [px + 3.6, 0.12, 0.08], [px + 3.75, 0.26, 0.08], [px + 1.15, 0.26, 0.08]], 0.158, 0)]);        // kan oluğu
+  nm.push(['celik', boruY(-0.2, 0.2, 0.07, px - 0.42, 0, 10)]);                                                                                     // durdurma pimi: açıkken iki sapın arasında kalır
+  for (const L of [ust, alt, nm]) for (const q of L) q[2] = { mat: 'parlak' };
+  return { ad: 'kelebek', tur: 'bicak', kelebek: true, kisim: { govde: ust, agiz: nm, sap: alt }, eksen: { agiz: [px, 0, d], sap: [px, 0, -d] }, namlu: [px + uc, 0, 0.14], kovan: null, sag: { p: [0, -0.24, 0], tur: 'yumruk' }, sol: null,
+    durus: { p: [17.4, -7.0, -7.9], yaw: 38, pitch: 60, roll: -14 } };
+}
+
 // ---------- bombalar ----------
 // Gövde dik durur (z yukarı), maşa arkada (başparmağın altında), halka solda. zu: gövdenin üstü; r: maşanın yaslandığı yarıçap; za: maşanın alt ucu.
 function bombaUstu(zu, r, za) {
@@ -500,13 +538,14 @@ function gulle() {   // el bombası: yivli yuvarlak gövde, sarı bant
   return bombaTanim('gulle', bombaUstu(1.36, R - 0.02, -0.75), g, R - 0.12, 1.36);
 }
 
-export const TANIMLAR = [balyoz, tokmak, kartal, ari, mizrak, igne, bicak, cakar, duman, gulle];   // sıra SIM.SILAHLAR ile aynı
+export const TANIMLAR = [balyoz, tokmak, kartal, ari, mizrak, igne, bicak, cakar, duman, gulle, kelebek];   // sıra SIM.SILAHLAR ile aynı; ondan sonrakiler yalnız görünümdür (kelebek: bıçağın başka modeli)
+export const BICAK_NO = 6, KELEBEK_NO = 10;
 
 // Parça listesinden ağlar: her parçanın normalleri ve doku koordinatları kurulur, malzemeye göre birleştirilir. ev: dönme noktası (geometri ona göre kaydırılır).
 export function parcaKur(liste, M, ev) {
   const kume = new Map(), ag = [];
   for (const [kap, geo, o] of liste) {
-    const mat = KAPLAMA[kap] ? M.govde : M[kap]; if (!mat) throw new Error('malzeme yok: ' + kap);
+    const mat = o && o.mat ? M[o.mat] : KAPLAMA[kap] ? M.govde : M[kap]; if (!mat) throw new Error('malzeme yok: ' + kap);
     const q = geo.index ? geo.toNonIndexed() : geo.clone();
     for (const a of Object.keys(q.attributes)) if (a !== 'position' && a !== 'kenar') q.deleteAttribute(a);
     yumusat(q, (o && o.aci) || 0.7); kapla(q, SUTUN.indexOf(kap), o && o.uv, o && o.asin !== undefined ? o.asin : 1); q.deleteAttribute('kenar');
