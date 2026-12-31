@@ -485,11 +485,11 @@ function bicak() {   // bıçak: x ileri (uç), kesici kenar aşağıda
 // govde = üst sap (başparmak tarafı; elde duran parça), agiz = namlu (üst sapın piminde döner), sap = alt sap (namlunun öbür piminde döner; parmakların bıraktığı parça).
 // Açıkken sapların açık yanı dışa bakar; kapanınca iki sapın arası namluyu örter. Özgün çizim: bilinen bir markanın ya da oyunun modeli değildir.
 export const KEL = { px: 2.5, d: 0.31, boy: 6.3, uc: 5.75 };
-function kelebek() {
+function kelebek(dolu) {   // dolu: sap levhaları deliksiz (kaplamaların deseni kesilmesin; g/kaplama.js)
   const { px, d, boy, uc } = KEL, e = px - boy, ust = [], alt = [], nm = [];
   for (const [g, s] of [[ust, 1], [alt, -1]]) {
     const z = w => s * (d + w), dis = [[px + 0.29, z(-0.28), 0.24], [px + 0.29, z(0.28), 0.24], [px - 0.8, z(0.27), 0.5], [px - 1.55, z(0.34), 0.7], [px - 3.3, z(0.285), 1.2], [px - 4.9, z(0.36), 0.7], [e + 0.1, z(0.37), 0.2], [e, z(0.12), 0.12], [e + 0.06, z(-0.28), 0.12]];
-    const delik = []; for (let i = 0; i < 5; i++) { const x = px - 1.2 - i * 0.93, b = 0.3 - i * 0.012; delik.push([[x - b - 0.07, z(-0.13), 0.1], [x + b - 0.07, z(-0.13), 0.1], [x + b + 0.07, z(0.14), 0.1], [x - b + 0.07, z(0.14), 0.1]]); }
+    const delik = []; if (!dolu) for (let i = 0; i < 5; i++) { const x = px - 1.2 - i * 0.93, b = 0.3 - i * 0.012; delik.push([[x - b - 0.07, z(-0.13), 0.1], [x + b - 0.07, z(-0.13), 0.1], [x + b + 0.07, z(0.14), 0.1], [x - b + 0.07, z(0.14), 0.1]]); }
     for (const y of [-0.16, 0.16]) g.push(['kelSap', profil(dis, 0.15, 0.04, y, { delik })]);                                                     // iki yan levha (araları namlu için boş)
     g.push(['fosfat', kutu(e + 0.05, e + 0.4, -0.09, 0.09, Math.min(z(-0.2), z(0.24)), Math.max(z(-0.2), z(0.24)))]);                             // uç takozu
     g.push(['fosfat', kutu(e + 0.3, px - 0.75, -0.088, 0.088, Math.min(z(-0.275), z(-0.205)), Math.max(z(-0.275), z(-0.205)))]);                  // sırt şeridi (açıkken iki sapın arasında)
@@ -509,6 +509,9 @@ function kelebek() {
   return { ad: 'kelebek', tur: 'bicak', kelebek: true, kisim: { govde: ust, agiz: nm, sap: alt }, eksen: { agiz: [px, 0, d], sap: [px, 0, -d] }, namlu: [px + uc, 0, 0.14], kovan: null, sag: { p: [0, -0.24, 0], tur: 'yumruk' }, sol: null,
     durus: { p: [17.4, -7.0, -7.9], yaw: 38, pitch: 60, roll: -14 } };
 }
+
+// Kaplanan bıçağın deliksiz sap geometrileri: [üst, alt]
+export function kelebekDolu(M) { const t = kelebek(true), al = (L, ev) => parcaKur(L.filter(q => q[0] === 'kelSap'), M, ev)[0].geometry; return [al(t.kisim.govde, null), al(t.kisim.sap, t.eksen.sap)]; }
 
 // ---------- bombalar ----------
 // Gövde dik durur (z yukarı), maşa arkada (başparmağın altında), halka solda. zu: gövdenin üstü; r: maşanın yaslandığı yarıçap; za: maşanın alt ucu.

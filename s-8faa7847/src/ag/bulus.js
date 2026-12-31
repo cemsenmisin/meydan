@@ -72,7 +72,8 @@
         const hk = await crypto.subtle.importKey('raw', kok, 'HKDF', false, ['deriveKey', 'deriveBits']);
         const konu = new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: yazi.encode('meydan-konu-2'), info: new Uint8Array(0) }, hk, 128));
         const a = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: yazi.encode('meydan-bulus-2'), info: new Uint8Array(0) }, hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-        return { konu: 'm/' + onalti(konu), anahtar: a };
+        const b = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: yazi.encode('meydan-aktarma-1'), info: new Uint8Array(0) }, hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+        return { konu: 'm/' + onalti(konu), anahtar: a, aktarma: b };
       })();
       turetilen.set(kod, p); if (turetilen.size > 8) turetilen.delete(turetilen.keys().next().value);
       p.catch(() => turetilen.delete(kod));
@@ -80,6 +81,7 @@
     return p;
   }
   const konuAdi = async kod => (await turet(kod)).konu, anahtar = async kod => (await turet(kod)).anahtar;
+  const aktarmaAnahtari = async kod => { const t = await turet(kod); return { konu: t.konu, anahtar: t.aktarma }; };   // oyun verisi ayrı anahtarla gider (aktarma.js)
   async function sifrele(a, nesne) {
     const iv = rasgeleBayt(12), s = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, a, yazi.encode(JSON.stringify(nesne)))), c = new Uint8Array(12 + s.length);
     c.set(iv); c.set(s, 12); return c;
@@ -122,7 +124,8 @@
     ac();
     return {
       adres, hazirMi: () => hazir,
-      yolla(b) { if (hazir && ws.readyState === 1) { ws.send(MQTT.yayin(konu, b)); return true; } return false; },
+      yolla(b, baskaKonu) { if (hazir && ws.readyState === 1) { ws.send(MQTT.yayin(baskaKonu || konu, b)); return true; } return false; },
+      birikme: () => (hazir && ws ? ws.bufferedAmount || 0 : Infinity),   // henüz ağa verilmemiş bayt; bağlantı yoksa sonsuz
       yenile() { deneme = 0; if (ws) dus(ws); },
       kapat() { kapali = true; clearTimeout(tekrar); const s = ws; ws = null; hazir = false; temizle(); if (s) { try { if (s.readyState === 1) s.send(MQTT.ayril()); s.close(); } catch (e) { /* kapalı */ } } }
     };
@@ -161,5 +164,5 @@
     return h;
   }
 
-  return { ADRESLER, MQTT, kodUret, kodDuzelt, konuAdi, anahtar, sifrele, coz, hat };
+  return { ADRESLER, MQTT, kodUret, kodDuzelt, konuAdi, anahtar, aktarmaAnahtari, sifrele, coz, hat, araci };
 });

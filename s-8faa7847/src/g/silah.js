@@ -1,7 +1,8 @@
 // Meydan: eldeki silah (birinci şahıs). Silah modeli, kollar, hareketler. Ayrı bir sahnede, ayrı kamerayla çizilir.
 // Görüş uzayı W: x ileri, y sol, z yukarı; başlangıç noktası göz; birim oyun birimi. (three.js kamera uzayına "kok" çevirir.)
 import * as THREE from 'three';
-import { TANIMLAR, silahKur, malzemeYap, BICAK_NO, KELEBEK_NO } from './silah_model.js';
+import { TANIMLAR, silahKur, malzemeYap, kelebekDolu, BICAK_NO, KELEBEK_NO } from './silah_model.js';
+import { kaplamaAl, KAP_ZAMAN } from './kaplama.js';
 import { Kelebek } from './kelebek.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -258,6 +259,7 @@ export class Silahlar {
     this.kovanlar = []; for (let i = 0; i < 10; i++) { const k = new THREE.Mesh(kg, this.M.pirinc); k.visible = false; k.frustumCulled = false; this.kok.add(k); this.kovanlar.push({ ag: k, v: V(), w: V(), t: 9 }); }
     this.no = -1; this.deneme = null; this.mW = M4(); this.mP = M4();
     this.bicakTuru = 0; this.kel = new Kelebek(TANIMLAR[KELEBEK_NO]()); this.sesOlay = null; this.qK = Q(); this.qE = Q();   // bicakTuru: 0 klasik, 1 kelebek (yalnız görünüm)
+    this.kapAg = [[], [], []]; { const m = this.model[KELEBEK_NO]; m.grup.traverse(o => { if (o.isMesh) { const i = o.material === this.M.cini ? 0 : o.material === this.M.ciniAlt ? 1 : o.parent === m.parca.agiz ? 2 : -1; if (i >= 0) this.kapAg[i].push(o); } }); } this._kaplama = 'cini';   // kaplanan ağlar: üst sap, alt sap, namlu
     this.d = { zaman: 0, bobFaz: 0, bob: 0, sx: 0, sy: 0, yaw: null, pitch: 0, geri: 0, geriV: 0, kalk: 0, kalkV: 0, yan: 0, don: 0, inis: 0, hava: 0, yerde: true, dusey: 0, sonAtis: 9, bicakT: 9, sapla: false, atT: 9, atW: 0, atAlt: 0, pimT: 0, pimW: 0, pimAlt: 0, bos: 9, alevT: 0, kovanSira: 0, kovanBekle: -1, inT: 0, inW: 0, inKes: false, kelW: 0, kelCek: false };
     this.mD = M4(); this.eD = new THREE.Euler();
     this.g = { sag: hedefYeni(), sol: hedefYeni(), k: hedefYeni(), dirsek: V(), omuz: V(), v: V(), v2: V() };
@@ -320,9 +322,12 @@ export class Silahlar {
     v.set(v.x * t * kamera.aspect, v.y * t, -1).multiplyScalar(uzak).applyMatrix4(kamera.matrixWorld);
     return [v.x, v.y, v.z];
   }
+  get kaplama() { return this._kaplama; }
+  set kaplama(kod) { if (kod === this._kaplama) return; this._kaplama = kod; const K = kaplamaAl(this.M, kod), delikli = K[0] === this.M.cini; if (!delikli && !this.kapDolu) this.kapDolu = kelebekDolu(this.M);
+    this.kapAg.forEach((L, i) => { for (const o of L) { o.material = K[i]; if (i < 2) { if (!o.userData.delikli) o.userData.delikli = o.geometry; o.geometry = delikli ? o.userData.delikli : this.kapDolu[i]; } } }); }   // yalnız eldeki bıçak
   guncelle(el, dt, kamera, elKamera, cz) {
     const D = this.d, G = this.g, no = el && el.no >= 0 && !((el.durbun || 0) > 0.6) ? this.gorunum(el.no) : -1;
-    D.zaman += dt; D.sonAtis += dt; D.bicakT += dt; D.bos += dt; D.atT += dt;
+    KAP_ZAMAN.value = D.zaman += dt; D.sonAtis += dt; D.bicakT += dt; D.bos += dt; D.atT += dt;
     if (no !== this.no) {   // gizlenme (dürbün, ölüm) silah değişimi sayılmaz: dürbünlü atışın geri tepmesi dürbün kapanınca görünsün
       if (this.no >= 0) this.model[this.no].grup.visible = false; this.kel.izGizle(); this.no = no;
       if (no >= 0) { this.model[no].grup.visible = true; if (no !== this.sonNo) { D.geri = D.geriV = D.kalk = D.kalkV = D.yan = D.don = D.inW = D.pimW = D.pimT = 0; D.atT = 9; D.kelW = 0; D.kelCek = false; } this.sonNo = no; }

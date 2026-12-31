@@ -771,5 +771,5 @@
 
   function komut() { return { ileri: 0, yan: 0, zipla: false, comel: false, yuru: false, ates: false, atesBas: false, doldur: false, silah: -1, durbun: false }; }
 
-  return { TIK, EPS, AYAR, ZIPLA, ayarKur, SILAHLAR, BOLGE, DERECE, oyuncu, komut, adim, hareket, silah: silahAdim, goz, desen, sapma, atisCezasi, hasarVer, tabanHiz, vurusKutulari, rastgele, supur, sigar, isin, isinKutu, gecis, silahVar, atisIlk };
+  return { TIK, EPS, AYAR, ZIPLA, ayarKur, SILAHLAR, BOLGE, DERECE, oyuncu, komut, adim, hareket, silah: silahAdim, goz, desen, sapma, atisCezasi, hasarVer, tabanHiz, vurusKutulari, rastgele, supur, sigar, isin, isinKutu, gecis, silahVar, silahDegis, atisIlk };
 });

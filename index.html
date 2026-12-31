@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meydan</title>
 <link rel="icon" href="data:,">
-<script type="importmap">{"imports":{"three":"./s-ae873463/kutuphane/three/build/three.module.js","three/addons/":"./s-ae873463/kutuphane/three/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./s-8faa7847/kutuphane/three/build/three.module.js","three/addons/":"./s-8faa7847/kutuphane/three/examples/jsm/"}}</script>
 <script>window.MEYDAN_KOK = 'varlik/'; if (/[?&]test=1/.test(location.search)) window.__meydanTest = true;</script>
 <style>
   :root { --vurgu: #f0863a; --yazi: #eef1f5; --soluk: #a3adba; --cizgi: rgba(255,255,255,.13); --nBoy: 7px; --nBosluk: 4px; --nKalin: 2px; --nRenk: #39ff88; }
@@ -181,7 +181,8 @@
   #cevrim input[type=text] { font: 600 15px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 1.5px; text-transform: uppercase; color: var(--yazi); background: #151a22; border: 1px solid var(--cizgi); border-radius: 8px; padding: 9px 12px; width: 170px; }
   #cv-oda { margin-top: 10px; font-size: 14px; color: var(--soluk); }
   #cv-oda b { font: 700 24px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 3px; color: #fff; margin: 0 10px 0 6px; }
-  #cv-link { display: block; width: 100%; margin-top: 8px; font: 13px/1.4 ui-monospace, Menlo, monospace; color: var(--soluk); background: #151a22; border: 1px solid var(--cizgi); border-radius: 8px; padding: 7px 10px; }
+  #cevrim #cv-link { display: block; width: 100%; margin-top: 8px; font: 13px/1.4 ui-monospace, Menlo, monospace; letter-spacing: 0; text-transform: none; color: var(--yazi); background: #151a22; border: 1px solid var(--cizgi); border-radius: 8px; padding: 7px 10px; }
+  #cevrim #cv-tani { font-size: 12.5px; color: var(--soluk); margin: -2px 0 10px; }
   #cv-durum.iyi { color: #7be0a0; }
   #cv-durum.kotu { color: #ffb38a; }
   .ana:disabled, .dugme:disabled { opacity: .5; cursor: default; filter: none; }
@@ -222,7 +223,7 @@
 </div>
 <div id="perde">
   <header id="ustBar">
-    <h1>Meydan <small>0.13.0</small></h1>
+    <h1>Meydan <small>0.13.1</small></h1>
     <nav id="sekmeler" aria-label="Ne oynamak istiyorsun?">
       <button type="button" data-ad="er">Er Meydanı</button>
       <button type="button" data-ad="bot">Serbest</button>
@@ -240,7 +241,8 @@
     <div data-s="bot" class="secenek" id="sec-kip"></div>
     <p id="aciklama" data-s="bot arkadas"></p>
     <div id="cevrim" data-s="arkadas">
-      <p id="cv-durum">Oda kur, çıkan bağlantıyı arkadaşına yolla; o bağlantıyı açınca buluşursunuz. İki bilgisayar doğrudan birbirine bağlanır.</p>
+      <p id="cv-durum">Oda kur, çıkan bağlantıyı arkadaşına yolla; o bağlantıyı açınca buluşursunuz.</p>
+      <p id="cv-tani" hidden></p>
       <div class="sira">
         <button id="cv-kur" class="dugme buyukce">Oda kur</button>
         <input type="text" id="cv-kod" maxlength="12" placeholder="Oda kodu" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Oda kodu">
@@ -301,23 +303,24 @@
     </div>
   </div>
 </div>
-<script src="s-ae873463/src/sim.js"></script>
-<script src="s-ae873463/src/harita.js"></script>
-<script src="s-ae873463/src/bomba.js"></script>
-<script src="s-ae873463/src/mac.js"></script>
-<script src="s-ae873463/src/bot.js"></script>
-<script src="s-ae873463/src/talim.js"></script>
-<script src="s-ae873463/src/talim_ekran.js"></script>
-<script src="s-ae873463/src/rakipler.js"></script>
-<script src="s-ae873463/src/kariyer.js"></script>
-<script src="s-ae873463/src/meydan_ekran.js"></script>
-<script src="s-ae873463/src/ses.js"></script>
-<script src="s-ae873463/src/ag/kodla.js"></script>
-<script src="s-ae873463/src/ag/tasima.js"></script>
-<script src="s-ae873463/src/ag/oda.js"></script>
-<script src="s-ae873463/src/ag/istemci.js"></script>
-<script src="s-ae873463/src/ag/bulus.js"></script>
-<script src="s-ae873463/src/ag/rtc.js"></script>
-<script type="module" src="s-ae873463/src/oyun.js"></script>
+<script src="s-8faa7847/src/sim.js"></script>
+<script src="s-8faa7847/src/harita.js"></script>
+<script src="s-8faa7847/src/bomba.js"></script>
+<script src="s-8faa7847/src/mac.js"></script>
+<script src="s-8faa7847/src/bot.js"></script>
+<script src="s-8faa7847/src/talim.js"></script>
+<script src="s-8faa7847/src/talim_ekran.js"></script>
+<script src="s-8faa7847/src/rakipler.js"></script>
+<script src="s-8faa7847/src/kariyer.js"></script>
+<script src="s-8faa7847/src/meydan_ekran.js"></script>
+<script src="s-8faa7847/src/ses.js"></script>
+<script src="s-8faa7847/src/ag/kodla.js"></script>
+<script src="s-8faa7847/src/ag/tasima.js"></script>
+<script src="s-8faa7847/src/ag/oda.js"></script>
+<script src="s-8faa7847/src/ag/istemci.js"></script>
+<script src="s-8faa7847/src/ag/bulus.js"></script>
+<script src="s-8faa7847/src/ag/aktarma.js"></script>
+<script src="s-8faa7847/src/ag/rtc.js"></script>
+<script type="module" src="s-8faa7847/src/oyun.js"></script>
 </body>
 </html>

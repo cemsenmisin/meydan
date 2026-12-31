@@ -2,6 +2,7 @@
 // Oyuncu girdisi: { id, p: ayak [x,y,z], v: hız, yaw, pitch (derece), comel 0..1, yerde, canli, silah 0..6, doldur 0..1 (0 = yok), takim 0|1, zirh, kask }
 // Hesap "manken uzayında" ve inç ile yapılır: x sol, y yukarı, z ileri. Dünyaya geçiş (x,y,z) → (z,x,y) döngüsüdür (aşağıda CEVIR).
 // Silah uzayı: başlangıç kabzanın üstü, +X namlu, +Z yukarı. silahlar.dunyaModeli(no) varsa o, yoksa basit bir vekil çizilir.
+import { GORUNUS, kilikParcalari, kilikRenk } from './gorunus.js';
 import * as THREE from 'three';
 import { clone as iskeletKopya } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -163,6 +164,8 @@ export class Kisiler {
     this.kaskMalzeme = [0, 1].map(t => kumas(new THREE.MeshStandardMaterial({ color: RENK[t].kask, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide }), [0.15, 0.1], 1));
     this.seritMalzeme = [0, 1].map(t => belirgin(new THREE.MeshStandardMaterial({ color: RENK[t].serit, roughness: 0.7 })));
     this.camMalzeme = belirgin(new THREE.MeshStandardMaterial({ color: 0x08090b, roughness: 0.18, metalness: 0.3 })); this.gorunur = GORUNUR;
+    this.adlar = adlar; this.kilik = new Map(); this.kilikMalzeme = kumas(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 }), [0.05, 0.14], INC);   // er meydanının rakipleri (gorunus.js): kılık ilk görüldüğünde kurulur, sonra ortak kullanılır
+    this.parcaMalzeme = belirgin(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, side: THREE.DoubleSide })); this.metalMalzeme = belirgin(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.75, side: THREE.DoubleSide }));
     // Takım başına renkli gövde: köşe rengi, köşeyi en çok çeken kemiğe göre
     this.govde = [0, 1].map(t => aglar.map((o, m) => {
       const g = o.geometry, y = new THREE.BufferGeometry(), n = g.attributes.position.count, r = new Float32Array(n * 3), eklem = /Joint/i.test(o.material.name), R = RENK[t];
@@ -248,13 +251,34 @@ export class Kisiler {
   _tak(s, kemik) { const g = new THREE.Group(), i = this.ad.indexOf('DEF-' + kemik); g.matrixAutoUpdate = false; g.matrix.copy(this.bagTers[i]).multiply(new THREE.Matrix4().makeScale(1 / INC, 1 / INC, 1 / INC)); s.kem[i].add(g); return g; }
   _donat(s) {
     const P = this.parca, m = this.basMerkez, r = this.basYari, ekle = (g, geo, tur, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, this.camMalzeme); o.userData.tur = tur; o.position.set(x, y, z); o.rotation.y = ry; o.receiveShadow = true; o.castShadow = geo === P.kask || geo === P.plaka || geo === P.sirt; g.add(o); return o; };   // küçük parçalar (gözlük, şerit, cepler) gölge düşürmez: kişi başına 8 gölge çizimi azalır
-    const bas = this._tak(s, 'head'); ekle(bas, P.cam, 'cam', m.x, m.y + 0.35, m.z + 0.25).scale.set(r.x + 0.35, 1, r.z + 0.2);   // koyu gözlük: yüzün yönü okunsun
+    const bas = s.cam = this._tak(s, 'head'); ekle(bas, P.cam, 'cam', m.x, m.y + 0.35, m.z + 0.25).scale.set(r.x + 0.35, 1, r.z + 0.2);   // koyu gözlük: yüzün yönü okunsun
     s.kask = this._tak(s, 'head'); ekle(s.kask, P.kask, 'kask', m.x, m.y + 0.5, m.z);
     { const o = ekle(s.kask, P.serit, 'serit', m.x, m.y + 2.2, m.z); o.rotation.x = Math.PI / 2; o.scale.set(r.x + 1.0, r.z + 0.9, 5); }
     for (const y of [-1, 1]) ekle(s.kask, P.kulak, 'kask', m.x + y * (r.x + 1.1), m.y - 0.6, m.z - 0.3);
     s.yelekEk = this._tak(s, 'spine003'); const alt = this._tak(s, 'spine002'); s.yelekAlt = alt;
     ekle(s.yelekEk, P.plaka, 'yelek', 0, 51, P.on - 0.35); ekle(s.yelekEk, P.sirt, 'teci', 0, 51.5, P.ark + 1.7); ekle(s.yelekEk, P.telsiz, 'cam', 3.6, 53.5, P.on + 0.7);
     for (const x of [-3.1, 0, 3.1]) ekle(alt, P.cep, 'teci', x, 46.2, P.on + 0.55);
+  }
+  _kilikAl(kod) {
+    let K = this.kilik.get(kod); if (K) return K; const c = new THREE.Color(), P = this.parca;
+    const govde = this.govde[0].map((g, m) => {
+      const y = new THREE.BufferGeometry(), p = g.attributes.position, n = p.count, r = new Float32Array(n * 3), eklem = /Joint/i.test(this.kaynakAg[m].material.name); for (const k in g.attributes) if (k !== 'color') y.setAttribute(k, g.attributes[k]); y.setIndex(g.index);
+      for (let i = 0; i < n; i++) { const h = kilikRenk(kod, this.adlar[m][i], p.getX(i) * INC, p.getY(i) * INC, p.getZ(i) * INC, eklem); if (h === 0xffffff) r.fill(40, i * 3, i * 3 + 3); else c.setHex(h).toArray(r, i * 3); }   /* 40: çizgi işareti; komşu renkle arasında beyaz pay kalmasın diye çok büyük */ y.setAttribute('color', new THREE.BufferAttribute(r, 3)); return y;
+    });
+    this.kilik.set(kod, K = { govde, malzeme: this.kilikMalzeme, parca: kilikParcalari(kod, this.basMerkez, this.basYari, P.on, P.ark, (x, y, arka) => {   // gövde yüzeyi: noktaya en yakın köşelerin en öndeki (arkadaki)
+      let z = 0; const g = this.govde[0]; for (let m = 0; m < g.length; m++) { const p = g[m].attributes.position; for (let i = 0; i < p.count; i++) { if (!/spine|shoulder|hips/.test(this.adlar[m][i])) continue; const dx = p.getX(i) * INC - x, dy = p.getY(i) * INC - y, pz = p.getZ(i) * INC; if (dx * dx + dy * dy < 2.4 && (arka ? pz < z : pz > z)) z = pz; } } return z; }) });
+    const C = GORUNUS[kod].cizgi; if (C) {   // çizgili kumaş: beyaz işaretli bölgeye, bağlama duruşundaki yere göre çizgi (C: iki renk, 0 dikey / 1 yatay; kolda hep kol boyunca halka)
+      const M = K.malzeme = this.kilikMalzeme.clone(); kumas(M, [0.03, 0.12], INC); const kur = M.onBeforeCompile; M.onBeforeCompile = sh => { kur(sh); sh.uniforms.cA = { value: new THREE.Color(C[0]) }; sh.uniforms.cB = { value: new THREE.Color(C[1]) }; sh.uniforms.cYon = { value: C[2] };
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 cA, cB; uniform float cYon;').replace('#include <color_fragment>', `#include <color_fragment>
+        if (vColor.r > 1.0) { float cu = abs(vKumas.x) > 7.6 ? vKumas.x : (cYon > 0.5 ? vKumas.y : vKumas.x + 0.95), cf = abs(fract(cu / 3.8) - 0.5) * 2.0, cw = fwidth(cu) / 1.9; diffuseColor.rgb = mix(cA, cB, smoothstep(${(C[3] || 0.5).toFixed(2)} - cw, ${(C[3] || 0.5).toFixed(2)} + cw, cf)); }`); };
+      M.customProgramCacheKey = () => 'kumas-cizgi' + (C[3] || 0.5);
+    } return K;
+  }
+  _giydir(s, kod) {   // kod: rakibin adı ya da boş (takım üniforması)
+    s.kilik = kod; if (s.kilikG) { for (const g of s.kilikG) g.removeFromParent(); s.kilikG = null; } s.cam.visible = !kod;
+    if (!kod) { s.ag.forEach(o => { o.material = this.malzeme; }); s.takim = -1; return; }
+    const K = this._kilikAl(kod); s.ag.forEach((o, i) => { o.geometry = K.govde[i]; o.material = K.malzeme; }); s.takim = -1; s.kilikG = [];
+    for (const p of K.parca) { const g = this._tak(s, p.kemik), o = new THREE.Mesh(p.geo, p.metal ? this.metalMalzeme : this.parcaMalzeme); o.castShadow = !p.metal; o.receiveShadow = true; g.add(o); s.kilikG.push(g); }
   }
   _takimBoya(s, t) {
     s.takim = t; s.ag.forEach((o, i) => { o.geometry = this.govde[t][i]; }); for (const y of s.yelekAg) y.material = this.yelekMalzeme[t];
@@ -297,9 +321,10 @@ export class Kisiler {
     const k = this.k, b = this.b, Q = this.Q, P = this.P, alt = this.alt, ust = this.ust;
     const olu = !o.canli || s.olBekle > 0; s.olBekle = Math.max(0, s.olBekle - dt);
     if (s.yeni || (!olu && s.olW > 0)) this._sifirla(s, o);
-    const takim = o.takim ? 1 : 0; if (s.takim !== takim) this._takimBoya(s, takim);
+    const kilik = o.gorunus && GORUNUS[o.gorunus] ? o.gorunus : ''; if ((s.kilik || '') !== kilik) this._giydir(s, kilik);
+    const takim = o.takim ? 1 : 0; if (!kilik && s.takim !== takim) this._takimBoya(s, takim);
     const sno = (o.silah | 0) === 6 && o.bicak ? 10 : o.silah | 0; if (s.no !== sno) this._silahSec(s, sno);
-    const sinif = SINIF[s.no] || 'tufek', zirh = !!o.zirh; s.kask.visible = !!o.kask; s.yelekEk.visible = s.yelekAlt.visible = zirh; for (const y of s.yelekAg) y.visible = zirh;
+    const sinif = SINIF[s.no] || 'tufek', zirh = !!o.zirh && !kilik; s.kask.visible = !!o.kask && !kilik; s.yelekEk.visible = s.yelekAlt.visible = zirh; for (const y of s.yelekAg) y.visible = zirh;
     const yaw = o.yaw || 0, pitch = sik(o.pitch || 0, -89, 89);
     s.kok.visible = true; s.kok.position.set(o.p[0], o.p[1], o.p[2]); s.kok.rotation.z = yaw * DER;
 
