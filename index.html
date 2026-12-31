@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meydan: nişan talimi ve 1v1</title>
+<title>Meydan</title>
 <link rel="icon" href="data:,">
-<script type="importmap">{"imports":{"three":"./s-04590a55/kutuphane/three/build/three.module.js","three/addons/":"./s-04590a55/kutuphane/three/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./s-ae873463/kutuphane/three/build/three.module.js","three/addons/":"./s-ae873463/kutuphane/three/examples/jsm/"}}</script>
 <script>window.MEYDAN_KOK = 'varlik/'; if (/[?&]test=1/.test(location.search)) window.__meydanTest = true;</script>
 <style>
   :root { --vurgu: #f0863a; --yazi: #eef1f5; --soluk: #a3adba; --cizgi: rgba(255,255,255,.13); --nBoy: 7px; --nBosluk: 4px; --nKalin: 2px; --nRenk: #39ff88; }
@@ -51,12 +51,54 @@
   #durbun::before, #durbun::after { content: ""; position: absolute; background: rgba(0,0,0,.9); }
   #durbun::before { left: 0; right: 0; top: calc(50% - .5px); height: 1px; }
   #durbun::after { top: 0; bottom: 0; left: calc(50% - .5px); width: 1px; }
-  #sekmeler { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 12px; }
-  #sekmeler button { font: inherit; text-align: left; color: var(--yazi); background: #1b222d; border: 1px solid var(--cizgi); border-radius: 12px; padding: 10px 15px; cursor: pointer; }
-  #sekmeler button:hover { background: #232c39; }
-  #sekmeler button[aria-pressed=true] { border-color: var(--vurgu); background: #2c2118; }
-  #sekmeler b { display: block; font-size: 16.5px; } #sekmeler span { font-size: 12.5px; color: var(--soluk); }
-  #pano[data-sekme=talim] [data-s]:not([data-s~=talim]), #pano[data-sekme=bot] [data-s]:not([data-s~=bot]), #pano[data-sekme=arkadas] [data-s]:not([data-s~=arkadas]) { display: none !important; }
+  #ustBar { width: min(1180px, 100%); display: flex; align-items: center; gap: 26px; margin: 0 0 18px; }
+  #ustBar h1 { margin: 0; font-size: 27px; letter-spacing: .5px; } #ustBar h1 small { font-size: 12px; font-weight: 500; color: var(--soluk); margin-left: 6px; letter-spacing: 0; }
+  #sekmeler { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+  #sekmeler button { position: relative; font: inherit; font-size: 15px; font-weight: 600; color: #c3cad5; background: none; border: 0; border-radius: 9px; padding: 8px 14px; cursor: pointer; }
+  #sekmeler button:hover { background: rgba(255,255,255,.09); color: #fff; }
+  #sekmeler button[aria-pressed=true] { color: #16110c; background: var(--vurgu); }
+  #sekmeler button.haber::after { content: ""; position: absolute; right: 6px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #ffd34d; }
+  #unvan { text-align: right; font-size: 13px; line-height: 1.3; color: var(--soluk); white-space: nowrap; } #unvan b { display: block; font-size: 15px; color: #fff; } #unvan.kemer b { color: #ffd34d; }
+  #pano[data-sekme=er] [data-s]:not([data-s~=er]), #pano[data-sekme=talim] [data-s]:not([data-s~=talim]), #pano[data-sekme=bot] [data-s]:not([data-s~=bot]), #pano[data-sekme=arkadas] [data-s]:not([data-s~=arkadas]), #pano[data-sekme=dolap] [data-s]:not([data-s~=dolap]), #pano[data-sekme=ayar] [data-s]:not([data-s~=ayar]) { display: none !important; }
+  /* Er Meydanı ve Dolap: arkada canlı sahne durur; yazılar solda, perde yalnız solu karartır */
+  #perde.canli { background: linear-gradient(90deg, rgba(9,11,15,.95) 0, rgba(9,11,15,.86) 36%, rgba(9,11,15,.25) 62%, rgba(9,11,15,.05) 100%); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  #perde.canli #pano { width: min(1180px, 100%); background: none; border: 0; box-shadow: none; padding: 0; } #perde.canli #er, #perde.canli #dolapSol { width: min(520px, 100%); }
+  #hud.sakli { visibility: hidden; }
+  .er-ust { font-size: 13px; font-weight: 600; letter-spacing: .3px; color: var(--vurgu); } .er-ust.iyi { color: #7be0a0; } .er-ust.kotu { color: #ff9a8a; }
+  #pano .er-ad { font-size: 52px; line-height: 1.05; letter-spacing: -.5px; text-transform: none; color: #fff; margin: 2px 0 12px; font-weight: 800; }
+  #pano .er-mani { font: italic 19px/1.45 Georgia, "Times New Roman", serif; color: #f3dfc6; margin: 0 0 12px; } .er-mani span { display: block; }
+  #pano .er-tanit { font-size: 15.5px; margin: 0 0 6px; } #pano .er-mac { font-size: 13.5px; color: var(--soluk); margin: 0 0 12px; }
+  #pano .er-ipucu { font-size: 14.5px; background: rgba(240,134,58,.13); border-left: 3px solid var(--vurgu); border-radius: 0 8px 8px 0; padding: 8px 12px; margin: 8px 0; }
+  #pano .er-kilit { color: #ffb38a; font-size: 14.5px; margin: 10px 0 0; } #pano .er-soz { font-size: 18px; color: #fff; margin: 4px 0 10px; } #pano .er-unvan { font-size: 17px; font-weight: 700; color: #ffd34d; margin: 6px 0; }
+  .er-is { list-style: none; margin: 0 0 4px; padding: 0; font-size: 15px; color: #cdd4de; } .er-is li { display: flex; align-items: center; gap: 9px; margin: 4px 0; } .er-is i { font-style: normal; font-size: 19px; line-height: 1; color: rgba(255,255,255,.2); } .er-is li.dolu { color: #fff; } .er-is li.dolu i { color: #ffd34d; }
+  .er-skor { display: flex; align-items: center; gap: 22px; } .er-skor b { font-size: 46px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .yz { display: inline-flex; } .yz i { font-style: normal; color: rgba(255,255,255,.2); } .yz i.dolu { color: #ffd34d; } .er-skor .yz { font-size: 40px; gap: 4px; } .yz i.yeni { animation: yzGel .5s both cubic-bezier(.2,1.6,.4,1); } .yz i.yeni:nth-child(2) { animation-delay: .22s; } .yz i.yeni:nth-child(3) { animation-delay: .44s; }
+  @keyframes yzGel { from { transform: scale(0) rotate(-70deg); } }
+  .odul { display: flex; align-items: center; gap: 14px; background: rgba(255,211,77,.12); border: 1px solid rgba(255,211,77,.45); border-radius: 12px; padding: 8px 14px 8px 8px; margin: 8px 0; } .odul img { width: 104px; height: 58px; object-fit: cover; border-radius: 8px; } .odul b { display: block; font-size: 16px; color: #ffd34d; margin: 0; } .odul span { font-size: 13px; color: #cdd4de; }
+  #erSira { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; margin-top: 26px; max-width: 1060px; }
+  #erSira button { font: inherit; color: var(--yazi); background: rgba(21,26,34,.86); border: 1px solid var(--cizgi); border-radius: 11px; padding: 0 0 5px; overflow: hidden; cursor: pointer; text-align: center; min-width: 0; } #erSira button:hover { border-color: rgba(255,255,255,.45); } #erSira button[aria-pressed=true] { border-color: var(--vurgu); box-shadow: 0 0 0 1px var(--vurgu); }
+  #erSira img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; background: #232c39; } #erSira span { display: block; font-size: 12px; font-weight: 600; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; } #erSira .yz { display: flex; justify-content: center; font-size: 13px; margin: 0; } #erSira .kapali img { filter: brightness(.32) saturate(.3); } #erSira .kapali span { color: #8b95a4; }
+  #dolapKap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } #dolapKap button { display: flex; flex-direction: column; justify-content: flex-start; } #dolapKap button > * { flex: none; } #dolapKap button { position: relative; font: inherit; text-align: left; color: var(--yazi); background: rgba(21,26,34,.86); border: 1px solid var(--cizgi); border-radius: 11px; padding: 0 0 8px; overflow: hidden; cursor: pointer; } #dolapKap button:hover { border-color: rgba(255,255,255,.45); } #dolapKap button[aria-pressed=true] { border-color: var(--vurgu); box-shadow: 0 0 0 1px var(--vurgu); }
+  #dolapKap img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 7; object-fit: cover; background: #232c39; } #dolapKap b, #dolapKap span, #dolapKap em { display: block; padding: 0 10px; } #dolapKap b { font-size: 14.5px; margin-top: 6px; } #dolapKap span { font-size: 12px; line-height: 1.3; color: var(--soluk); } #dolapKap .kapali img { filter: brightness(.42) saturate(.5); } #dolapKap .kapali b { color: #aab3c0; } #dolapKap em { font-style: normal; font-size: 11.5px; color: #cdd4de; margin-top: 3px; }
+  #dolapKap .cubuk { display: block; height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); margin: 7px 10px 0; overflow: hidden; } #dolapKap .cubuk i { display: block; height: 100%; background: var(--vurgu); } #dolapKap .yeni::after { content: "yeni"; position: absolute; right: 7px; top: 7px; font-size: 11px; font-weight: 700; color: #16110c; background: #ffd34d; border-radius: 6px; padding: 1px 7px; }
+  #sec-kip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 2px 0 14px; } #sec-kip button { display: block; text-align: left; padding: 12px 14px; line-height: 1.3; font-weight: 400; border-radius: 11px; } #sec-kip b { display: block; font-size: 17px; margin-bottom: 3px; } #sec-kip span { font-size: 12.5px; color: var(--soluk); } #sec-kip button[aria-pressed=true] span { color: #3a2a18; }
+  details.fazla { margin: 8px 0 0; } details.fazla summary { cursor: pointer; font-size: 14px; color: var(--soluk); padding: 4px 0; }
+  #pano[data-kip=yaris] [data-k]:not([data-k~=yaris]), #pano[data-kip=pes] [data-k]:not([data-k~=pes]), #pano[data-kip=kapisma] [data-k]:not([data-k~=kapisma]) { display: none; } #pano[data-sekme=arkadas] [data-k] { display: initial; } #pano[data-sekme=arkadas] div[data-k].secenek { display: flex; }
+  .ks { display: grid; gap: 3px; margin: 8px 0; max-width: 320px; } .ks div { display: flex; justify-content: space-between; font-size: 14.5px; color: #cdd4de; } #sonucKart .ks b { display: inline; font-size: 15px; margin: 0; color: #fff; } #sonucKart .ks span { display: inline; font-size: 14.5px; } .ks .ben span { color: #7be0a0 !important; font-weight: 700; }
+  /* oyun içi */
+  #madalya { position: absolute; left: 0; right: 0; top: 61%; text-align: center; pointer-events: none; } #madalya div { font-size: 21px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000, 0 0 12px rgba(0,0,0,.7); animation: mdGel .22s both cubic-bezier(.2,1.7,.4,1); } #madalya .buyuk { font-size: 31px; font-weight: 800; color: #ffd34d; }
+  @keyframes mdGel { from { transform: scale(1.7); opacity: 0; } }
+  #soz { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); background: rgba(13,16,21,.78); border-radius: 14px; padding: 7px 18px 8px; font-size: 16px; max-width: 70vw; text-align: center; } #soz b { color: var(--vurgu); margin-right: 9px; }
+  #tanitim { position: absolute; left: 0; right: 0; top: 15%; text-align: center; padding: 22px 0 24px; background: linear-gradient(90deg, transparent, rgba(9,11,15,.82) 25%, rgba(9,11,15,.82) 75%, transparent); animation: tnGel .35s both ease-out; } #tanitim b { display: block; font-size: 58px; line-height: 1.1; font-weight: 800; } #tanitim p { margin: 0; font: italic 21px/1.4 Georgia, "Times New Roman", serif; color: #f3dfc6; } #tanitim i { display: block; font-style: normal; font-size: 16px; color: #cdd4de; margin-top: 10px; }
+  @keyframes tnGel { from { opacity: 0; transform: translateY(-14px); } }
+  #hud.mac #akis { top: 14px; } #hud.olcer #tablo { top: 78px; }
+  #tablo { position: absolute; left: 14px; top: 14px; min-width: 176px; background: rgba(13,16,21,.62); border-radius: 10px; padding: 7px 12px; font-size: 14px; } #tablo div { display: flex; align-items: baseline; gap: 8px; line-height: 1.65; color: #dfe4eb; } #tablo span { flex: 1; } #tablo i { font-style: normal; font-size: 12px; color: var(--soluk); } #tablo b { min-width: 22px; text-align: right; } #tablo .ben { color: #7be0a0; font-weight: 700; } #tablo .olu { opacity: .5; }
+  #basamak { position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%); display: flex; gap: 5px; } #basamak div { background: rgba(13,16,21,.62); border: 1px solid transparent; border-radius: 8px; padding: 4px 11px; font-size: 12.5px; color: #aab3c0; text-align: center; } #basamak .simdi { border-color: var(--vurgu); color: #fff; font-weight: 700; } #basamak .bitti { color: #7be0a0; opacity: .75; } #basamak i { display: flex; justify-content: center; gap: 4px; margin-top: 3px; } #basamak u { width: 12px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.22); } #basamak u.dolu { background: var(--vurgu); }
+  #olum { position: absolute; left: 50%; top: 66%; transform: translateX(-50%); text-align: center; background: rgba(13,16,21,.78); border-radius: 14px; padding: 12px 26px; } #olum b { display: block; font-size: 24px; } #olum span { font-size: 14px; color: var(--soluk); } #olum i { display: block; font-style: normal; font-size: 16px; color: #f3dfc6; margin-top: 4px; }
+  #perde.canli #unvan { background: rgba(9,11,15,.6); padding: 6px 12px; border-radius: 10px; } #perde.canli #sekmeler button:not([aria-pressed=true]):not([aria-selected=true]) { text-shadow: 0 1px 4px rgba(0,0,0,.8); }
+  @media (min-width: 1100px) and (min-height: 760px) { #perde.canli #erSira { position: fixed; left: max(24px, calc(50vw - 590px)); right: max(24px, calc(50vw - 590px)); bottom: 34px; max-width: none; margin: 0; } }   /* rakip şeridi altta: karakterin yüzü ve gövdesi açıkta */
+  @media (max-width: 900px) { #ustBar { flex-wrap: wrap; gap: 8px 18px; } #erSira { grid-template-columns: repeat(5, minmax(0, 1fr)); } #sec-kip { grid-template-columns: repeat(2, 1fr); } #pano .er-ad { font-size: 40px; } #perde.canli { background: rgba(9,11,15,.8); } }
+  @media (prefers-reduced-motion: reduce) { .yz i.yeni, #madalya div, #tanitim { animation: none; } }
   .tl-ust { display: grid; grid-template-columns: 170px 1fr; gap: 16px; align-items: center; background: #0e1218; border: 1px solid var(--cizgi); border-radius: 12px; padding: 12px 16px; }
   .tl-puan span { display: block; font-size: 12.5px; color: var(--soluk); } .tl-puan b { display: block; font-size: 40px; line-height: 1.15; font-variant-numeric: tabular-nums; }
   .tl-grafik { position: relative; min-height: 84px; display: flex; align-items: center; } #pano .tl-grafik p { font-size: 13.5px; color: var(--soluk); margin: 0; }
@@ -70,7 +112,7 @@
   .tl-dersler u { position: absolute; right: 9px; top: 9px; text-decoration: none; font-size: 11px; color: #ffc59b; border: 1px solid rgba(240,134,58,.5); border-radius: 6px; padding: 0 6px; }
   .tl-dersler .gunluk { color: #16110c; background: var(--vurgu); border-color: var(--vurgu); } .tl-dersler .gunluk:hover { background: #ff9a50; } .tl-dersler .gunluk span { color: #3f2611; } .tl-dersler em { font-style: normal; font-weight: 700; margin-top: auto; }
   #pano .tl-son { font-size: 13.5px; margin: 10px 2px 0; }
-  @media (max-width: 760px) { .tl-dersler { grid-template-columns: repeat(2, 1fr); } .tl-ust { grid-template-columns: 1fr; } #sekmeler span { display: none; } }
+  @media (max-width: 760px) { .tl-dersler { grid-template-columns: repeat(2, 1fr); } .tl-ust { grid-template-columns: 1fr; } }
   #talimKart { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); background: rgba(13,16,21,.9); border: 1px solid var(--cizgi); border-radius: 16px; padding: 20px 24px 16px; }
   #talimKart p { margin: 0; } .tk-bas { display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; } .tk-sv { color: var(--soluk); font-weight: 500; } .tk-sv.yukari { color: #7be0a0; } .tk-sv.yukari::after { content: " ▲"; } .tk-sv.asagi { color: #ffb38a; } .tk-sv.asagi::after { content: " ▼"; }
   .tk-puan { display: flex; align-items: baseline; gap: 10px; color: #cdd4de; } .tk-puan b { font-size: 60px; line-height: 1.15; font-weight: 700; color: #fff; } .tk-puan svg { margin-left: auto; align-self: center; }
@@ -92,10 +134,8 @@
   #nisan .r { height: var(--nKalin); width: var(--nBoy); top: calc(var(--nKalin) / -2); left: var(--nBosluk); }
   #nisan .n { width: var(--nKalin); height: var(--nKalin); left: calc(var(--nKalin) / -2); top: calc(var(--nKalin) / -2); }
 
-  #perde { position: fixed; inset: 0; background: rgba(9,11,15,.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); display: flex; align-items: flex-start; justify-content: center; overflow: auto; padding: 4vh 16px; -webkit-user-select: text; user-select: text; }
+  #perde { position: fixed; inset: 0; background: rgba(9,11,15,.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; overflow: auto; padding: 3vh max(16px, 4vw); -webkit-user-select: text; user-select: text; }
   #pano { width: min(900px, 100%); background: #151a22; border: 1px solid var(--cizgi); border-radius: 16px; padding: 26px 28px 22px; box-shadow: 0 24px 80px rgba(0,0,0,.5); }
-  #pano h1 { margin: 0; font-size: 30px; letter-spacing: .5px; }
-  #pano h1 small { font-size: 14px; font-weight: 500; color: var(--soluk); margin-left: 10px; letter-spacing: 0; }
   #pano p { margin: 10px 0; color: #cdd4de; }
   #pano h2 { font-size: 12.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--soluk); margin: 22px 0 8px; font-weight: 600; }
   .ana { margin: 14px 8px 4px 0; font: inherit; font-size: 18px; font-weight: 700; color: #16110c; background: var(--vurgu); border: 0; border-radius: 12px; padding: 13px 34px; cursor: pointer; }
@@ -172,19 +212,33 @@
   <div id="bombalar" hidden></div>
   <div id="mermi" class="pil"><span class="buyuk" id="m-sarjor">30</span><span class="kucuk" id="m-yedek">/ 90</span><div class="ad" id="m-ad">Balyoz</div></div>
   <div id="ipucu" class="pil"></div>
+  <div id="tablo" hidden></div>
+  <div id="basamak" hidden></div>
+  <div id="soz" hidden></div>
+  <div id="tanitim" hidden></div>
+  <div id="olum" hidden></div>
+  <div id="madalya" aria-live="polite"></div>
   <div id="talimKart" hidden></div>
 </div>
 <div id="perde">
+  <header id="ustBar">
+    <h1>Meydan <small>0.13.0</small></h1>
+    <nav id="sekmeler" aria-label="Ne oynamak istiyorsun?">
+      <button type="button" data-ad="er">Er Meydanı</button>
+      <button type="button" data-ad="bot">Serbest</button>
+      <button type="button" data-ad="talim">Nişan talimi</button>
+      <button type="button" data-ad="arkadas">Arkadaşınla</button>
+      <button type="button" data-ad="dolap">Dolap</button>
+      <button type="button" data-ad="ayar">Ayarlar</button>
+    </nav>
+    <div id="unvan"></div>
+  </header>
   <div id="pano">
-    <h1>Meydan <small>nişan talimi, 1v1 ve 2v2 · sürüm 0.12.0</small></h1>
-    <div id="sekmeler" role="group" aria-label="Ne oynamak istiyorsun?">
-      <button type="button" data-ad="talim"><b>Nişan talimi</b><span>tek başına, nişanını geliştir</span></button>
-      <button type="button" data-ad="bot"><b>Bota karşı</b><span>1v1 ya da 2v2</span></button>
-      <button type="button" data-ad="arkadas"><b>Arkadaşınla</b><span>1v1 ya da 2v2, çevrim içi</span></button>
-    </div>
+    <section id="er" data-s="er"></section>
     <div id="talim" data-s="talim"></div>
-    <p id="aciklama" data-s="bot arkadas">Bota karşı turlu 1v1. Her tur iki taraf karşı uçta doğar; rakibini indiren turu alır, hedef tura ilk ulaşan maçı kazanır. Antrenman alanında hareketi ve silahları rahatça deneyebilirsin.</p>
-    <div id="sonucKart" data-s="bot arkadas" hidden><b></b><span></span><span></span></div>
+    <div id="sonucKart" data-s="bot arkadas" hidden></div>
+    <div data-s="bot" class="secenek" id="sec-kip"></div>
+    <p id="aciklama" data-s="bot arkadas"></p>
     <div id="cevrim" data-s="arkadas">
       <p id="cv-durum">Oda kur, çıkan bağlantıyı arkadaşına yolla; o bağlantıyı açınca buluşursunuz. İki bilgisayar doğrudan birbirine bağlanır.</p>
       <div class="sira">
@@ -196,22 +250,35 @@
       <div id="cv-oda" hidden><span>Oda kodu</span><b id="cv-kodGoster"></b><button id="cv-kopya" class="dugme">Bağlantıyı kopyala</button><input type="text" id="cv-link" readonly aria-label="Oda bağlantısı"></div>
     </div>
     <div class="secim">
-      <span data-s="bot">Oyun</span><div data-s="bot" class="secenek" id="sec-kisi"></div>
       <span data-s="arkadas">Oyun</span><div data-s="arkadas" class="secenek" id="sec-oda"></div>
       <span data-s="bot">Zorluk</span><div data-s="bot" class="secenek" id="sec-seviye"></div>
       <span data-s="bot arkadas">Arena</span><div data-s="bot arkadas" class="secenek" id="sec-arena"></div>
-      <span data-s="bot arkadas">Silah</span><div data-s="bot arkadas" class="secenek" id="sec-duzen"></div>
-      <span data-s="bot arkadas">Maç</span><div data-s="bot arkadas" class="secenek" id="sec-hedef"></div>
-      <span data-s="bot arkadas">Zıplama</span><div data-s="bot arkadas" class="secenek" id="sec-zipla"></div>
-      <span>Tüfeğin</span><div class="secenek" id="sec-tufek"></div>
-      <span>Tabancan</span><div class="secenek" id="sec-tabanca"></div>
-      <span>Bıçağın</span><div class="secenek" id="sec-bicak"></div>
-      <span data-s="bot arkadas">Bombalar</span><div data-s="bot arkadas" class="secenek" id="sec-bomba"></div>
+      <span data-s="bot arkadas" data-k="duello kapisma pes">Silah</span><div data-s="bot arkadas" data-k="duello kapisma pes" class="secenek" id="sec-duzen"></div>
     </div>
-    <button id="duello" class="ana" data-s="bot">Düelloya başla</button><button id="oyna" class="dugme buyukce" data-s="talim">Antrenman alanı</button><button id="birak" class="dugme buyukce" hidden>Maçı bırak</button>
-    <label class="onay"><input type="checkbox" id="tam"> Tam ekranda oyna</label>
+    <details class="fazla" data-s="bot arkadas"><summary>Daha fazla seçenek</summary>
+      <div class="secim">
+        <span data-s="bot" data-k="duello">Kaç kişi</span><div data-s="bot" data-k="duello" class="secenek" id="sec-kisi"></div>
+        <span data-k="duello">Maç</span><div data-k="duello" class="secenek" id="sec-hedef"></div>
+        <span>Zıplama</span><div class="secenek" id="sec-zipla"></div>
+        <span data-k="duello">Bombalar</span><div data-k="duello" class="secenek" id="sec-bomba"></div>
+      </div>
+    </details>
+    <div id="dolapSol" data-s="dolap">
+      <div class="er-ust">Kelebek kaplamaları</div>
+      <p style="margin:2px 0 12px;font-size:14.5px">Hepsi oynadıkça açılır. Üstüne tıkla, sağda çevrilirken gör.</p>
+      <div id="dolapKap"></div>
+      <div class="secim">
+        <span>Bıçağın</span><div class="secenek" id="sec-bicak"></div>
+        <span>Tüfeğin</span><div class="secenek" id="sec-tufek"></div>
+        <span>Tabancan</span><div class="secenek" id="sec-tabanca"></div>
+      </div>
+    </div>
+    <button id="duello" class="ana" data-s="er bot">Meydana çık</button><button id="tekrar" class="dugme buyukce" data-s="er" hidden>Rövanş</button><button id="oyna" class="dugme buyukce" data-s="talim">Antrenman alanı</button><button id="birak" class="dugme buyukce" hidden>Maçı bırak</button>
+    <label class="onay" data-s="er bot talim arkadas"><input type="checkbox" id="tam"> Tam ekranda oyna</label>
     <div id="yukleme"><i></i></div>
     <p id="uyari" hidden></p>
+    <div id="erSira" data-s="er"></div>
+    <div data-s="ayar">
     <h2>Tuşlar</h2>
     <ul class="tuslar">
       <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> yürü</li>
@@ -225,27 +292,32 @@
       <li><kbd>F</kbd> silahı incele; kelebek bıçağı çevir (basılı tut: durmadan)</li>
       <li><kbd>1</kbd> ana silah, <kbd>2</kbd> tabanca, <kbd>3</kbd> bıçak, <kbd>Q</kbd> son silah (antrenmanda <kbd>1</kbd>–<kbd>7</kbd>, bombalar <kbd>8</kbd> <kbd>9</kbd> <kbd>0</kbd>)</li>
       <li>Nişan taliminde: <kbd>T</kbd> dersi yeniden başlat, <kbd>B</kbd> serbest alan, sonuç kartında <kbd>Enter</kbd> devam, <kbd>1</kbd>–<kbd>7</kbd> ders seç</li>
+      <li>Tur bitince <kbd>Sol tık</kbd> beklemeden sonraki tura geçer</li>
       <li><kbd>Esc</kbd> bu ekran (bota karşı oyun durur; arkadaşla maç sürer)</li>
     </ul>
     <p style="font-size:13.5px;color:var(--soluk)"><b>Bunnyhop:</b> koş, boşluğu basılı tut. Havadayken <kbd>W</kbd>’yi bırak: <kbd>A</kbd> basılıyken fareyi sola, <kbd>D</kbd> basılıyken sağa yumuşakça çevir; her sekişte yön değiştir. Doğru yaptıkça hızlanırsın, hızın altta yazar. Zıplarken mermi dağılır ve vurulunca hızın kırılır.</p>
     <p style="font-size:13.5px;color:var(--soluk)">Silahlar: Balyoz ve Mızrak (tüfek), Arı (hafif makineli), Kartal (keskin nişancı), Tokmak ve İğne (tabanca), bıçak. Herkes zırh ve kaskla başlar. Koşarken ve havadayken mermi dağılır: ters tuşla durup atmak gerekir; çömelerek yürümek isabeti bozmaz. Seri atışta mermi nişangâhın üstüne çıkar, fareyi aşağı çekmek gerekir. Bıçak eldeyken en hızlı koşulur. Mermi tahtadan, samandan ve fıçıdan zayıflayarak geçer; taş duvardan geçmez. Bombalar açılırsa herkes her tur bir ışık bombası (Çakar), bir sis bombası (Duman) ve bir el bombası (Gülle) alır: Çakar ona bakanı kör eder, Duman 18 saniye görüşü kapatır, Gülle yakındakine ağır hasar verir. Antrenman alanında yedek mermi bitmez; atış alanında zemindeki çizgiler 500, 1000 ve 1500 birimi gösterir, girişte sağındaki duvarda sekme desenini görmek için kırmızı bir nişan çerçevesi var.</p>
     <div id="ayarlar"></div>
+    </div>
   </div>
 </div>
-<script src="s-04590a55/src/sim.js"></script>
-<script src="s-04590a55/src/harita.js"></script>
-<script src="s-04590a55/src/bomba.js"></script>
-<script src="s-04590a55/src/mac.js"></script>
-<script src="s-04590a55/src/bot.js"></script>
-<script src="s-04590a55/src/talim.js"></script>
-<script src="s-04590a55/src/talim_ekran.js"></script>
-<script src="s-04590a55/src/ses.js"></script>
-<script src="s-04590a55/src/ag/kodla.js"></script>
-<script src="s-04590a55/src/ag/tasima.js"></script>
-<script src="s-04590a55/src/ag/oda.js"></script>
-<script src="s-04590a55/src/ag/istemci.js"></script>
-<script src="s-04590a55/src/ag/bulus.js"></script>
-<script src="s-04590a55/src/ag/rtc.js"></script>
-<script type="module" src="s-04590a55/src/oyun.js"></script>
+<script src="s-ae873463/src/sim.js"></script>
+<script src="s-ae873463/src/harita.js"></script>
+<script src="s-ae873463/src/bomba.js"></script>
+<script src="s-ae873463/src/mac.js"></script>
+<script src="s-ae873463/src/bot.js"></script>
+<script src="s-ae873463/src/talim.js"></script>
+<script src="s-ae873463/src/talim_ekran.js"></script>
+<script src="s-ae873463/src/rakipler.js"></script>
+<script src="s-ae873463/src/kariyer.js"></script>
+<script src="s-ae873463/src/meydan_ekran.js"></script>
+<script src="s-ae873463/src/ses.js"></script>
+<script src="s-ae873463/src/ag/kodla.js"></script>
+<script src="s-ae873463/src/ag/tasima.js"></script>
+<script src="s-ae873463/src/ag/oda.js"></script>
+<script src="s-ae873463/src/ag/istemci.js"></script>
+<script src="s-ae873463/src/ag/bulus.js"></script>
+<script src="s-ae873463/src/ag/rtc.js"></script>
+<script type="module" src="s-ae873463/src/oyun.js"></script>
 </body>
 </html>

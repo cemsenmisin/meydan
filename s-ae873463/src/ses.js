@@ -355,7 +355,36 @@
     o.connect(g); g.connect(cikis); sahiplen(o, g, null, cikisYuva); o.start(t); o.stop(t + sure + 0.02);
   }
 
+  // ---- meydanın sesi: davul ve saz ----
+  // Davulun iki yüzü: tokmak 'düm' (kalın deri), çubuk 'tek' (ince deri).
+  function dum(t, g) { ton(t, 0.34, 'sine', 118, 50, 0.95 * g); ton(t, 0.12, 'sine', 196, 92, 0.36 * g); hisirti(t, 0.045, 'lowpass', 900, 200, 0.6, 0.5 * g, 0.8); }
+  function tek(t, g) { hisirti(t, 0.045, 'bandpass', 2500, 1500, 1.3, 0.55 * g, 1); ton(t, 0.07, 'triangle', 430, 330, 0.2 * g); }
+  // Saz teli: çekilmiş tel (Karplus-Strong) bir kez hesaplanır, öbür notalar aynı kaydın hızı değiştirilerek çalınır. İki tel birden: biri biraz akortsuz, bağlamanın çift teli gibi.
+  let telT = null; const TEL_F = 220;
+  function telKur() {
+    const sr = ac.sampleRate, n = Math.floor(sr * 1.5), N = Math.round(sr / TEL_F), b = ac.createBuffer(1, n, sr), y = b.getChannelData(0); let r = 12345, once = 0, en = 0;
+    for (let i = 0; i < N; i++) { r = (Math.imul(r, 1103515245) + 12345) >>> 0; const x = (r >>> 16) / 32768 - 1; once = once * 0.35 + x * 0.65; y[i] = once * (i < N * 0.16 ? 1.5 : 0.85); }   // mızrap: başı sert gürültü
+    for (let i = N; i < n; i++) y[i] = (y[i - N] * 0.55 + (i > N ? y[i - N - 1] : 0) * 0.45) * 0.9965;
+    for (let i = 0; i < n; i++) en = Math.max(en, Math.abs(y[i])); for (let i = 0; i < n; i++) y[i] *= (i > n - 2000 ? (n - i) / 2000 : 1) / (en || 1); telT = b;
+  }
+  function tel(t, f, g, sure) {
+    if (!telT) telKur();
+    for (const [a, p] of [[1, 1], [1.0035, 0.7]]) { const k = ac.createBufferSource(); k.buffer = telT; k.playbackRate.value = f / TEL_F * a; const z = ac.createGain(), s = sure || 0.9; z.gain.setValueAtTime(g * p, t); z.gain.setValueAtTime(g * p, t + s * 0.5); z.gain.exponentialRampToValueAtTime(0.0008, t + s); k.connect(z); z.connect(cikis); sahiplen(k, z, null, cikisYuva); k.start(t); k.stop(t + s + 0.02); }
+  }
+  // Hicaz dizisi (re): 0 re, 1 mi bemol, 2 fa diyez, 3 sol, 4 la, 5 si bemol, 6 do, 7 tiz re …
+  const PERDE = [293.66, 311.13, 369.99, 392, 440, 466.16, 523.25, 587.33, 622.25, 739.99, 783.99, 880], ezgi = (t, L, g) => { for (const [an, p, s] of L) tel(t + an, PERDE[p], g, s); };
+
   const S = {
+    // Meydanın olayları. indirdim(n): ölmeden kaçıncı kişi (her biri bir perde yukarı) · madalya(buyuk) · yildiz(i) · odul: yeni kaplama · mac(kazandi): maç sonu
+    indirdim(n) { const t = ac.currentTime; dum(t, 0.62); tel(t + 0.02, PERDE[[2, 4, 7, 9, 11][Math.min(4, Math.max(0, (n || 1) - 1))]], 0.2, 0.55); },
+    madalya(buyuk) { const t = ac.currentTime + 0.14; tek(t, 0.5); if (buyuk) { tek(t + 0.09, 0.6); dum(t + 0.18, 0.6); } },
+    yildiz(i) { const t = ac.currentTime; tek(t, 0.6); tel(t, PERDE[[7, 9, 11][Math.min(2, i || 0)]], 0.3, 1); },
+    odul() { const t = ac.currentTime; ezgi(t, [[0, 0, 0.6], [0.09, 2, 0.6], [0.18, 4, 0.6], [0.27, 7, 0.8], [0.4, 9, 1.4]], 0.26); for (let i = 0; i < 4; i++) tek(t + i * 0.09, 0.3 + i * 0.08); dum(t + 0.4, 0.7); },
+    mac(kazandi) {
+      const t = ac.currentTime;
+      if (kazandi) { ezgi(t, [[0, 0, 0.5], [0.16, 2, 0.5], [0.32, 3, 0.5], [0.48, 4, 0.7], [0.8, 5, 0.4], [0.96, 4, 0.4], [1.12, 3, 0.4], [1.28, 4, 0.6], [1.6, 7, 1.7]], 0.3); for (const [a, d, g] of [[0, 1, 0.8], [0.32, 0, 0.5], [0.48, 1, 0.7], [0.8, 0, 0.5], [0.96, 0, 0.5], [1.12, 1, 0.8], [1.44, 0, 0.6], [1.6, 1, 1]]) (d ? dum : tek)(t + a, g); }
+      else { ezgi(t, [[0, 4, 0.6], [0.26, 3, 0.6], [0.52, 2, 0.6], [0.78, 1, 0.7], [1.1, 0, 1.5]], 0.24); dum(t, 0.5); dum(t + 1.1, 0.7); }
+    },
     ates(no) {
       const t = ac.currentTime, r = 0.94 + Math.random() * 0.12;
       if (no === 0) { hisirti(t, 0.16, 'bandpass', 1900 * r, 260, 0.7, 0.5, r); ton(t, 0.13, 'sine', 170 * r, 46, 0.42); hisirti(t, 0.03, 'highpass', 5200, 3000, 0.5, 0.16, 1); }
@@ -395,7 +424,7 @@
       else if (ad === 'savur') hisirti(t, 0.17, 'bandpass', 650, 2600, 1, 0.08, 1.1);
       else { hisirti(t, 0.05, 'lowpass', 950, 300, 0.6, 0.18, 0.8); hisirti(t, 0.02, 'bandpass', 2900 * r, 1700, 1.4, 0.14, 1); ton(t, 0.045, 'triangle', 2150 * r, 2060 * r, 0.05); }
     },
-    bitti() { const t = ac.currentTime; ton(t, 0.16, 'triangle', 660, 660, 0.25); ton(t + 0.17, 0.3, 'triangle', 880, 880, 0.25); },
+    bitti() { const t = ac.currentTime; tel(t, PERDE[4], 0.26, 0.6); tel(t + 0.16, PERDE[7], 0.28, 1); dum(t + 0.16, 0.5); },   // ders sonu
     aci(g) { const t = ac.currentTime, k = 0.5 + 0.5 * Math.min(1, g / 60); ton(t, 0.12, 'sine', 150, 60, 0.5 * k); hisirti(t, 0.07, 'lowpass', 700, 200, 0.7, 0.4 * k, 0.8); ton(t + 0.02, 0.25, 'sine', 2600, 2400, 0.05 * k); },   // mermi yedin
     pim() { const t = ac.currentTime; hisirti(t, 0.03, 'bandpass', 3600, 2600, 3, 0.26, 1); ton(t + 0.01, 0.05, 'triangle', 4300, 3900, 0.07); hisirti(t + 0.13, 0.025, 'bandpass', 5200, 4200, 4, 0.2, 1); ton(t + 0.13, 0.11, 'sine', 5400, 5250, 0.05); },   // halka çekilir, pim çıkar
     firlat() { const t = ac.currentTime; hisirti(t, 0.2, 'bandpass', 420, 1700, 0.9, 0.26, 0.9); hisirti(t + 0.03, 0.03, 'bandpass', 3000, 2200, 3, 0.12, 1); },
@@ -410,9 +439,9 @@
       else { hisirti(t, 0.025, 'highpass', 4200, 2400, 0.5, 0.8, 1); hisirti(t, 0.85, 'lowpass', 2300 * r, 85, 0.5, 1.5, 0.75 * r); ton(t, 0.6, 'sine', 92 * r, 26, 1.3); hisirti(t + 0.11, 0.7, 'lowpass', 900, 130, 0.4, 0.5, 0.6); hisirti(t + 0.24, 1.5, 'bandpass', 520, 170, 0.5, 0.22, 0.7); for (let i = 0; i < 5; i++) hisirti(t + 0.35 + Math.random() * 0.8, 0.03, 'bandpass', 2200 + Math.random() * 2200, 1400, 2, 0.07, 1); }   // gövdeli patlama, duvarlardan dönüş, düşen parçalar
     },
     durbun() { const t = ac.currentTime; hisirti(t, 0.03, 'bandpass', 2600, 1800, 3, 0.2, 1); },
-    say() { const t = ac.currentTime; ton(t, 0.07, 'triangle', 520, 520, 0.16); },                                                        // tur başı geri sayımı
-    basla() { const t = ac.currentTime; ton(t, 0.22, 'triangle', 880, 880, 0.24); },
-    tur(kazandi) { const t = ac.currentTime; if (kazandi) { ton(t, 0.14, 'triangle', 660, 660, 0.22); ton(t + 0.14, 0.26, 'triangle', 990, 990, 0.22); } else { ton(t, 0.16, 'triangle', 440, 440, 0.2); ton(t + 0.16, 0.3, 'triangle', 330, 330, 0.2); } }
+    say() { tek(ac.currentTime, 0.5); },                                                        // tur başı geri sayımı
+    basla() { const t = ac.currentTime; dum(t, 0.95); tek(t + 0.11, 0.5); },
+    tur(kazandi) { const t = ac.currentTime + 0.12; if (kazandi) { ezgi(t, [[0, 4, 0.35], [0.09, 5, 0.35], [0.18, 4, 0.35], [0.3, 7, 1]], 0.26); dum(t, 0.5); dum(t + 0.3, 0.7); } else { ezgi(t, [[0, 3, 0.4], [0.13, 2, 0.4], [0.26, 1, 0.5], [0.42, 0, 1]], 0.2); dum(t + 0.42, 0.45); } }
   };
 
   // Kulak çınlaması: yakındaki patlamadan sonra ince bir ses; o sürede çevre boğuk ve kısıktır, sonuna doğru açılır. sn: süre.

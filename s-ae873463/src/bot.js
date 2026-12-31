@@ -20,12 +20,27 @@
   //   tara: rakibi ararken yürüdüğü yönün sağına soluna bakınma açısı (derece).
   //   inat: rakibi görüp vuramadan geçen bu kadar saniyeden sonra (uzaktaysa) üstüne yürür; yerinde sayıp uzaktan boşa ateş etmez.
   //   bomba: her bombayı turda kullanma olasılığı (fırsat çıkarsa).  sakin: kendi ışık bombası patlarken arkasını dönme olasılığı.
+  // İsteğe bağlı huylar (düzeylerde yok; rakiplere kişilik verir, bkz. rakipler.js). Huy yoksa rastgele sayı bile çekilmez: eski botlar bit bit aynı kalır.
+  //   sek: önü açıkken sekerek koşar (0..1: her tur ya da canda olasılık).  tut: [en az, ek] köşede bekleme süresi (sn).  kos: koşarak ateşe düşkünlük (1 = herkes gibi).
+  //   zikzak: üstüne koşarken sağa sola kırar (0..1).  acilis: her tura hemen bir bombayla başlamaya çalışır.
   const SEVIYE = {
     kolay: { ad: 'Kolay', tepki: 0.55, donus: 5, enHiz: 280, titreme: 1.4, gecikme: 0.22, ongoru: 0, kafa: 0.08, sekme: 0.62, seriKat: 5, izin: 2.2, orta: [6, 12], uzak: [4, 8], kacamak: 0, karsiDur: false, comel: 0.1, fov: 90, duyma: 0.5, sabir: 0.35, yanSilah: 0, sessiz: 0, kendi: 0.5, tara: 22, inat: 3.0, bomba: 0.25, sakin: 0.5 },
     orta: { ad: 'Orta', tepki: 0.38, donus: 8, enHiz: 460, titreme: 0.85, gecikme: 0.15, ongoru: 0.45, kafa: 0.3, sekme: 0.78, seriKat: 2.4, izin: 1.6, orta: [5, 9], uzak: [3, 5], kacamak: 0.3, karsiDur: true, comel: 0.3, fov: 100, duyma: 0.75, sabir: 0.4, yanSilah: 0.4, sessiz: 0.2, kendi: 0.75, tara: 34, inat: 3.0, bomba: 0.5, sakin: 0.8 },
     zor: { ad: 'Zor', tepki: 0.27, donus: 11, enHiz: 680, titreme: 0.5, gecikme: 0.11, ongoru: 0.75, kafa: 0.6, sekme: 0.9, seriKat: 1.6, izin: 1.2, orta: [4, 7], uzak: [2, 4], kacamak: 0.65, karsiDur: true, comel: 0.5, fov: 106, duyma: 0.9, sabir: 0.45, yanSilah: 0.8, sessiz: 0.5, kendi: 0.9, tara: 42, inat: 2.6, bomba: 0.75, sakin: 1 },
     usta: { ad: 'Usta', tepki: 0.18, donus: 14, enHiz: 950, titreme: 0.28, gecikme: 0.08, ongoru: 0.92, kafa: 0.85, sekme: 0.96, seriKat: 1.2, izin: 1, orta: [3, 6], uzak: [2, 3], kacamak: 0.85, karsiDur: true, comel: 0.6, fov: 110, duyma: 1, sabir: 0.5, yanSilah: 1, sessiz: 0.7, kendi: 0.97, tara: 42, inat: 2.2, bomba: 0.9, sakin: 1 }
   };
+
+  const DUZEY = ['kolay', 'orta', 'zor', 'usta'];
+  // Ara güçte bot: t = 0 kolay, 1 orta, 2 zor, 3 usta; arası doğrusal karışımdır. ek: üstüne yazılan huylar.
+  function guc(t, ek) {
+    const alt = Math.max(0, Math.min(2, -(+t || 0))); t = Math.max(0, Math.min(3, +t || 0)); const i = Math.min(2, Math.floor(t)), f = t - i, a = SEVIYE[DUZEY[i]], c = SEVIYE[DUZEY[i + 1]], r = {};
+    for (const k in a) r[k] = typeof a[k] === 'number' ? (f ? a[k] + (c[k] - a[k]) * f : a[k]) : Array.isArray(a[k]) ? a[k].map((x, j) => Math.round(x + (c[k][j] - x) * f)) : f < 0.5 ? a[k] : c[k];
+    if (alt) { r.tepki *= 1 + 0.35 * alt; r.enHiz *= 1 - 0.18 * alt; r.donus *= 1 - 0.15 * alt; r.titreme *= 1 + 0.35 * alt; r.seriKat *= 1 + 0.3 * alt; }   // 0'ın altı: Kolay'dan da acemi (Peş Peşe'nin ilk gelenleri)
+    r.guc = t - alt; return Object.assign(r, ek);
+  }
+  // Rakibi kolaylaştırır (t: 0 aynı, 1 Kolay'ın eli): yalnız nişan ve tepki yumuşar, huyları kalır. Üst üste yenilen oyuncu için.
+  const YUMUSAK = ['tepki', 'donus', 'enHiz', 'titreme', 'gecikme', 'ongoru', 'kafa', 'sekme', 'izin', 'kendi'];
+  function yumusat(sv, t) { const r = Object.assign({}, sv), K = SEVIYE.kolay; for (const k of YUMUSAK) if (typeof r[k] === 'number') r[k] += (K[k] - r[k]) * Math.max(0, Math.min(1, t)); return r; }
 
   function rnd(b) { let t = (b.rs = (b.rs + 0x6D2B79F5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   function gauss(b) { let u = rnd(b); if (u < 1e-9) u = 1e-9; return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.283185307179586 * rnd(b)); }
@@ -217,6 +232,7 @@
       haberler: [], haberSon: 0, temasT: 0, sonFark: -99,
       hal: 'ara', tutSure: 0, gezi: null, bak: null, bakY: 0, bakP: 0, tahmin: [0, 0, 0], farkOnce: false, kovalaT: 0,
       yol: null, yolI: 0, yolHedef: [0, 0], yolSure: 0, cekSure: 0, takilP: [0, 0], takilT: 0, kacin: 0, kacinYon: 1, etkisiz: 0, ilerle: 0, inatSure: 0,
+      canNo: 0, anaNo: -1, sekiyor: false, sekSure: 0, sekYon: 1, zikT: 0,
       bomba: [], bm: null, bmSonra: 0, sakinBas: 0, sakinSon: 0, sakinDus: null, sakinYan: 0, durak: [0, 0, 0, -99]
     };
   }
@@ -238,7 +254,24 @@
     const g = SIM.goz(o, m.A, false), a = Math.atan2(q.p[1] - g[1], q.p[0] - g[0]) / DER, cz = q.comelT * 18, K = m.harita.kutular;
     return Math.abs(aciFark(a - o.yaw)) <= b.sv.fov / 2 && (gorunur(K, g, q.p[0], q.p[1], q.p[2] + 66 - cz) || gorunur(K, g, q.p[0], q.p[1], q.p[2] + 50 - cz));
   }
+  function rakipDegis(b, q) {   // başka birine döner: öncekiyle ilgili bildikleri silinir
+    b.gor = 0; b.gorulen = 0; b.sonGorus = -99; b.izlenim = null; b.farkOnce = false; b.etkisiz = 0; b.ilerle = 0; b.sonFark = -99; b.sonYer = null; b.hal = 'ara';
+    for (let i = 0; i < IZ_N; i++) { b.iz[i * 6] = q.p[0]; b.iz[i * 6 + 1] = q.p[1]; b.iz[i * 6 + 2] = q.p[2]; b.iz[i * 6 + 3] = q.comelT; b.iz[i * 6 + 4] = 0; b.iz[i * 6 + 5] = 0; }
+  }
+  // Herkes herkese: gördüğünde kalır; gözden kaybettiyse ya da öldüyse gördüğü en yakına, gördüğü biri çok daha yakındaysa ona döner. Görmediklerinin yerini kullanmaz.
+  function dusmanSec(b, m, ben) {
+    const n = m.o.length, o = m.o[ben], r = b.rakip, var_ = r !== undefined && r !== ben && r < n && m.karsi(ben, r), canli = var_ && m.o[r].canli, taze = canli && b.zaman - b.sonGorus < 0.5;
+    if (canli && (b.sayac & (taze ? 15 : 7)) !== 0) return r;
+    let en = -1, enU = Infinity; const u = q => Math.hypot(q.p[0] - o.p[0], q.p[1] - o.p[1], q.p[2] - o.p[2]);
+    if (m.evre === 'oyna' && o.canli && !(o.kor > KOR_ESIK)) for (let j = 0; j < n; j++) { const q = m.o[j]; if (j === r || j === ben || !q.canli || !m.karsi(ben, j)) continue; const d = u(q); if (d < enU && gorurMu(b, m, o, q)) { enU = d; en = j; } }
+    if (en >= 0 && (!taze || enU < u(m.o[r]) * 0.45)) { b.rakip = en; rakipDegis(b, m.o[en]); return en; }
+    if (canli) return r;
+    for (let k = 1; k < n; k++) { const j = (ben + k + (b.sayac >> 3)) % n; if (j !== ben && m.karsi(ben, j) && m.o[j].canli) { b.rakip = j; rakipDegis(b, m.o[j]); return j; } }   // görünen yok: yaşayanlardan biri (yeri bilinmez, aranır)
+    if (!var_) for (let j = 0; j < n; j++) if (j !== ben && m.karsi(ben, j)) { b.rakip = j; break; }
+    return b.rakip;
+  }
   function rakipSec(b, m, ben) {
+    if (m.kip !== 'tur') return dusmanSec(b, m, ben);
     if (m.o.length < 3) return 1 - ben;
     if (b.rakip === undefined || ((b.rakip ^ ben) & 1) === 0) b.rakip = ben ^ 1;
     const q = m.o[b.rakip ^ 2]; if (!q.canli) return b.rakip;
@@ -249,21 +282,25 @@
   }
 
   function turBasi(b, m, ben) {
-    if (m.o.length > 2) b.rakip = ben ^ 1;
-    const o = m.o[ben], q = m.o[rakipSec(b, m, ben)], N = m.harita.noktalar || [];
+    const serbest = m.kip !== 'tur'; b.canNo = m.canNo[ben]; b.anaNo = -1; b.sekiyor = false; b.sekSure = 0;
+    if (m.o.length > 2 && !serbest) b.rakip = ben ^ 1;
+    const o = m.o[ben], q = m.o[rakipSec(b, m, ben)], N = m.harita.noktalar || [], sv = b.sv;
     b.tur = m.tur; b.gor = 0; b.gorulen = 0; b.sonGorus = -99; b.sonYer = null; b.sonBilgi = -99; b.can = o.can; b.izlenim = null; b.haberler.length = 0; b.haberSon = 0; b.temasT = 0; b.sonFark = -99;
     b.hata[0] = b.hata[1] = 0; b.savruk = 0; b.kalan = 0; b.araSure = 0; b.sonrakiTik = 0; b.bosKarar = 0; b.kacSure = 0; b.yanSure = 0; b.durbunBekle = 0;
     b.yol = null; b.yolSure = 0; b.takilT = 0; b.takilP[0] = o.p[0]; b.takilP[1] = o.p[1]; b.kacin = 0; b.etkisiz = 0; b.ilerle = 0; b.inatSure = 0;
     b.bak = [q.p[0], q.p[1], q.p[2]]; b.tahmin[0] = q.p[0]; b.tahmin[1] = q.p[1]; b.tahmin[2] = q.p[2];   // rakibin doğduğu yer: nereden geleceğine dair ilk tahmin
     b.bakY = o.yaw; b.bakP = 0; b.farkOnce = false; b.kovalaT = 0;
-    b.taraf = o.p[0] < 0 ? -1 : 1; b.bakilan.length = N.length; b.bakilan.fill(0);   // taraf: bu turda kendi yarısı
+    if (serbest) { b.bak = null; b.tahmin[0] = b.tahmin[1] = b.tahmin[2] = 0; }   // yeni can: kimin nerede olduğu bilinmez, ilk tahmin arenanın ortasıdır
+    b.taraf = serbest ? 0 : o.p[0] < 0 ? -1 : 1; b.bakilan.length = N.length; b.bakilan.fill(0);   // taraf: bu turda kendi yarısı
     for (let i = 0; i < IZ_N; i++) { b.iz[i * 6] = q.p[0]; b.iz[i * 6 + 1] = q.p[1]; b.iz[i * 6 + 2] = q.p[2]; b.iz[i * 6 + 3] = 0; b.iz[i * 6 + 4] = 0; b.iz[i * 6 + 5] = 0; }
     // bu turda hangi bombaları kullanmaya niyetli (elde olanlardan)
     b.bomba = (o.elde || []).filter(i => SIM.SILAHLAR[i].atma && rnd(b) < (b.sv.bomba || 0)); b.bm = null; b.bmSonra = b.zaman + 0.8 + rnd(b) * 1.5; b.sakinBas = b.sakinSon = 0; b.durak[3] = -99; b.acilis = rnd(b) < 0.4;
+    if (sv.acilis) { b.acilis = true; b.bmSonra = b.zaman + 0.1; }
     // tur planı: ya kendi yarısında bir yerde bekler ya da doğrudan arar
     const kendi = N.filter(n => (n[0] < 0) === (o.p[0] < 0) && Math.hypot(n[0] - o.p[0], n[1] - o.p[1]) > 120);
-    if (kendi.length && rnd(b) < b.sv.sabir) { b.gezi = kendi[Math.floor(rnd(b) * kendi.length)]; b.hal = 'git-tut'; b.tutSure = 3 + rnd(b) * 5; }
+    if (kendi.length && rnd(b) < b.sv.sabir) { b.gezi = kendi[Math.floor(rnd(b) * kendi.length)]; b.hal = 'git-tut'; b.tutSure = sv.tut ? sv.tut[0] + rnd(b) * sv.tut[1] : 3 + rnd(b) * 5; }
     else { b.gezi = null; b.hal = 'ara'; }
+    if (sv.sek > 0) b.sekiyor = rnd(b) < sv.sek;
   }
 
   // Arama: rakipten haber yokken uğranacak yeri seçer. Rastgele dolaşmaz; bu turda bakmadığı yerleri sırayla tarar,
@@ -415,7 +452,7 @@
     k.ileri = 0; k.yan = 0; k.zipla = false; k.comel = false; k.yuru = false; k.ates = false; k.atesBas = false; k.doldur = false; k.silah = -1; k.durbun = false;
     const o = m.o[ben], A = m.A, sv = b.sv, K = m.harita.kutular;
     b.zaman += dt;
-    if (m.tur !== b.tur || (m.evre === 'don' && b.evre !== 'don')) turBasi(b, m, ben);
+    if (m.tur !== b.tur || (m.evre === 'don' && b.evre !== 'don') || (m.kip !== 'tur' && m.canNo[ben] !== b.canNo)) turBasi(b, m, ben);
     const q = m.o[rakipSec(b, m, ben)];
     b.evre = m.evre;
     if (!o.canli || m.evre === 'bitti') return k;
@@ -466,7 +503,7 @@
       for (let i = 0; i < E.length; i++) {
         const e = E[i];
         if (e.kim === ben && (e.t === 'ates' || e.t === 'bicak') && e.hedef >= 0) b.etkisiz = 0;   // vurdu: çatışma etkili
-        if (!(e.kim >= 0) || ((e.kim ^ ben) & 1) === 0) continue;   // kendisi, takım arkadaşı ya da maç olayı
+        if (!(e.kim >= 0) || !m.karsi(ben, e.kim)) continue;   // kendisi, takım arkadaşı ya da maç olayı
         const z = m.o[e.kim], u = Math.hypot(z.p[0] - o.p[0], z.p[1] - o.p[1]);
         const r = (e.t === 'ates' ? (SIM.SILAHLAR[e.silah].sinif === 'tabanca' && SIM.SILAHLAR[e.silah].kod === 'igne' ? 1400 : 3000) : e.t === 'adim' ? 1100 : e.t === 'inis' || e.t === 'zipla' ? 700 : e.t === 'firlat' ? 600 : e.t === 'doldur' ? 500 : e.t === 'bicak' ? 400 : 0) * sv.duyma;   // susturuculu tabanca daha yakından duyulur
         if (r > 0 && u < r && !fark) {
@@ -562,6 +599,7 @@
     // --- silah: doldurma, değiştirme, dürbün, ateş ---
     const ana = o.elde ? o.elde[0] : 0, yanAday = o.elde && o.elde.length > 1 ? o.elde[1] : -1, yan = yanAday >= 0 && SIM.SILAHLAR[yanAday].yuva === 2 ? yanAday : -1, yakin = b.uzak < 260;   // yan silah yalnız tabancadır (bıçağa geçmez)
     const sakin = b.zaman - b.sonGorus > 1.6;
+    if (ana !== b.anaNo) { if (b.anaNo >= 0) { b.kalan = 0; b.araSure = 0; b.bosKarar = 0; b.durbunBekle = 0; b.sonAtisNo = o.atisNo; } b.anaNo = ana; }   // elindeki ana silah değişti (Silah Yarışı'nda her basamakta)
     const mermi = i => (i >= 0 ? o.cephane[i].sarjor + o.cephane[i].yedek : 0);
     if (atiyor) {   // bombayı al, dur, nişan oturunca pimi çek, sonra bırak
       if (!bm.elde) k.silah = bm.no;
@@ -595,7 +633,7 @@
     }
     const hiz = Math.hypot(o.v[0], o.v[1]), hizOran = hiz / SIM.tabanHiz(o, s, A);
     // Koşarak ateş: yalnız koşarkenki dağılma o uzaklıkta gövdeyi hâlâ tutturuyorsa (hafif makineliyle yakında; tüfekle ancak burun buruna).
-    const kosarak = yakin && s.oto && !!s.sapma && (s.sapma.dur + s.sapma.kos) * SIM.DERECE < Math.atan2(8, b.uzak) / DER * 2.2;
+    const kosarak = (yakin || (sv.kos > 1 && b.uzak < 260 * sv.kos)) && s.oto && !!s.sapma && (s.sapma.dur + s.sapma.kos) * SIM.DERECE < Math.atan2(8, b.uzak) / DER * 2.2 * (sv.kos || 1);
     if (s.yakin) {   // bıçak (yalnız mermi bitince): menzile girince savurur; rakip arkasını dönmüşse saplar
       if (fark && oyna && o.cek <= 0 && o.sonraki <= 0 && Math.hypot(dY * Math.cos(o.pitch * DER), dP) < 14) {
         const dx = q.p[0] - o.p[0], dy = q.p[1] - o.p[1], dl = Math.hypot(dx, dy) || 1, arkada = (dx * Math.cos(q.yaw * DER) + dy * Math.sin(q.yaw * DER)) / dl > 0.6;
@@ -640,6 +678,10 @@
       if (s.yakin || b.ilerle > 0) {   // bıçakla ya da etkisiz çatışmadan sonra: yol açıksa dosdoğru üstüne; arada engel varsa çevresinden dolaşır
         if (duzYol(K, o.p, q.p[0], q.p[1], ag.kat > 1 ? q.p[2] : undefined) || !yolIzle(b, o, ag, K, q.p[0], q.p[1], dt, yonV, q.p[2])) { wx = ex / eu; wy = ey / eu; }
         else { wx = yonV[0]; wy = yonV[1]; }
+        if (sv.zikzak && b.uzak > 170) {   // zikzak: nişan alana zor hedef olur; yan yol kapalıysa öbür yana kırar
+          b.zikT -= dt; if (b.zikT <= 0) { b.zikT = 0.28 + rnd(b) * 0.3; b.sekYon = -b.sekYon; }
+          const y = b.sekYon * 0.85 * sv.zikzak, zx = wx - wy * y, zy = wy + wx * y, zl = Math.hypot(zx, zy); if ((b.sayac & 3) === 0 && !duzYol(K, o.p, o.p[0] + zx / zl * 50, o.p[1] + zy / zl * 50, undefined, kenar)) b.sekYon = -b.sekYon; else { wx = zx / zl; wy = zy / zl; }
+        }
       }
       else if (kosarak || (o.doldur > 0 && sv.kacamak > 0.25)) {   // koşarak ateş ya da açıkta şarjör değiştirme: sağa sola kaç
         if (b.yanSure <= 0) { b.yanYon = rnd(b) < 0.5 ? -1 : 1; b.yanSure = 0.3 + rnd(b) * 0.4; }
@@ -669,7 +711,7 @@
       else if (b.hal === 'git-tut') { b.hal = 'tut'; b.yol = null; izleNoktasi(b, o, ag); }       // bekleme yerine varıldı
       else {   // gezi noktasına varıldı: bazen bekle, sonra yenisini seç
         b.yol = null;
-        if (rnd(b) < sv.sabir) { b.hal = 'tut'; b.tutSure = 1.5 + rnd(b) * 3; izleNoktasi(b, o, ag); } else b.gezi = null;
+        if (rnd(b) < sv.sabir) { b.hal = 'tut'; b.tutSure = sv.tut ? sv.tut[0] * 0.5 + rnd(b) * sv.tut[1] : 1.5 + rnd(b) * 3; izleNoktasi(b, o, ag); } else b.gezi = null;
       }
     }
     // takılma: yürümek isterken yerinde sayıyorsa zıpla, yolu yeniden hesapla, kısa süre yana kaç.
@@ -685,6 +727,14 @@
       }
     } else { b.takilT = 0; b.takilP[0] = o.p[0]; b.takilP[1] = o.p[1]; }
     b.yuruyor = wx !== 0 || wy !== 0;
+    if (b.sekiyor && b.yuruyor && oyna && (!fark || (s.yakin && b.uzak > 260)) && !k.yuru && b.kacin <= 0) {   // sekerek koşu: önü düz ve açıksa boşluk basılı; havada hızına dik yöne basarak hızlanır (hep yolun bulunduğu yana)
+      b.sekSure -= dt; if (b.sekSure <= 0) { b.sekSure = 0.12; b.sekAcik = duzYol(K, o.p, o.p[0] + wx * 150, o.p[1] + wy * 150, undefined, ag.kat > 1 ? 24 : undefined); }
+      const hv = Math.hypot(o.v[0], o.v[1]);
+      if (b.sekAcik && hv > 150) {
+        k.zipla = true;
+        if (!o.yerde) { const vx = o.v[0] / hv, vy = o.v[1] / hv, cap = vx * wy - vy * wx, ic = vx * wx + vy * wy; if (ic > 0.55) { const y = Math.abs(cap) < 0.02 ? b.sekYon : cap > 0 ? 1 : -1; b.sekYon = y; const f = hv > 430 ? 0.2 : 18 / hv; wx = -vy * y + vx * f; wy = vx * y + vy * f; const l = Math.hypot(wx, wy); wx /= l; wy /= l; } }
+      }
+    }
     if (b.yuruyor) {   // dünya yönünü bakışa göre tuşlara çevir
       const cy = Math.cos(o.yaw * DER), sy = Math.sin(o.yaw * DER), f = wx * cy + wy * sy, r = wx * sy - wy * cy;
       if (fark) { k.ileri = f > 0.38 ? 1 : f < -0.38 ? -1 : 0; k.yan = r > 0.38 ? 1 : r < -0.38 ? -1 : 0; }   // dövüşte sekiz yön (tuşlar)
@@ -693,5 +743,5 @@
     return k;
   }
 
-  return { SEVIYE, yeni, adim, agKur, yolBul, duzYol, gorunur };
+  return { SEVIYE, DUZEY, guc, yumusat, yeni, adim, agKur, yolBul, duzYol, gorunur };
 });

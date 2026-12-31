@@ -231,7 +231,8 @@ const CIZIM = {
   bitir: () => { const gl = R.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, tekPiksel); },   // ölçüm için: bir piksel okumak ekran kartının sıradaki bütün işi bitirmesini bekletir
   iz: (a, b, guc) => efektler.iz(a, b, guc), temizle: kisilerDe => { efektler.temizle(); bombalar.temizle(); if (kisilerDe) kisiler.temizle(); }, patla, vurus: (p, n, tur) => efektler.vurus(p, n, tur), alev: (p, yalnizIsik) => efektler.alev(p, yalnizIsik),
   rakipNamlu: id => kisiler.namlu(id), kisiOlay: (id, olay, ek) => kisiler.olay(id, olay, ek),
-  get gunesYonu() { return [gunesYonu.x, gunesYonu.y, gunesYonu.z]; }, get cizici() { return R; }, get sahne() { return sahne; }, get kamera() { return kamera; }, get el() { return silahlar; }, get ic() { return { bombalar, efektler, besteci, aoGecis, isilti, smaa, fxaa, gunes, elGecis, dunya, kisiler, ISIK }; }, THREE
+  get gunesYonu() { return [gunesYonu.x, gunesYonu.y, gunesYonu.z]; }, get cizici() { return R; }, get sahne() { return sahne; }, get kamera() { return kamera; }, get el() { return silahlar; }, isit() { if (R) R.compile(elSahne, elKamera); },   // eldekilerin gölgelendiricileri maç başında derlenir (yeni kaplama ilk çekişte takılmasın)
+  get ic() { return { kisiler, bombalar, efektler, besteci, aoGecis, isilti, smaa, fxaa, gunes, elGecis, dunya, kisiler, ISIK }; }, THREE
 };
 window.CIZIM = CIZIM;
 export default CIZIM;

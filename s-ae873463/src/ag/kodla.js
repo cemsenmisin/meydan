@@ -17,7 +17,7 @@
 
   const T_KOMUT = 0xA2, T_ANLIK = 0xB2;   // paket türü + protokol sürümü
   const ENCOK_OYUNCU = 4, ENCOK_BOY = 4096, ENCOK_KOMUT = 8, GOR_BOL = 64, GOR_YOK = 0xFFFF, ACI_BOL = 512, SN = SIM.SILAHLAR.length;
-  const EVRE = ['don', 'oyna', 'ara', 'bitti'], NEDEN = ['', 'olum', 'berabere', 'sure'], DUZEN = ['tufek', 'hafif', 'nisanci', 'tabanca', 'karisik'];
+  const EVRE = ['don', 'oyna', 'ara', 'bitti'], NEDEN = ['', 'olum', 'berabere', 'sure'], DUZEN = ['tufek', 'hafif', 'nisanci', 'tabanca', 'karisik', 'bicak'];
 
   // ---------- denetim sayısı (CRC-16/CCITT) ----------
   const CRC = new Uint16Array(256);
